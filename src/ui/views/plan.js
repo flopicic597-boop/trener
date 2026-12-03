@@ -10,6 +10,8 @@ import { DIET_PLANS, DIET_PLAN, DIET_CATS } from '../../data/nutrition-plans.js'
 import { SUPPLEMENTS, SUPPLEMENT, EVIDENCE } from '../../data/supplements.js';
 import { planTargets } from '../../domain/nutrition.js';
 import { menuHtml, planInfoHtml, handHtml } from './nutrition.js';
+import { WEEK_PLANS, WEEK_PLAN, suggestWeekPlan } from '../../data/posno-fit.js';
+import { weekPlanHtml, fitHtml, openRecipe } from './posnofit.js';
 
 /** Тренутне вриједности клијента: посљедња мјерења по параметру и рекорди по вјежби */
 export async function clientCurrent(c) {
@@ -36,6 +38,9 @@ export async function renderClientPlan(root, c0) {
   const re = () => renderClientPlan(root, c0);
   const plan = DIET_PLAN[c.dietPlanId] || null;
   const supps = (c.supplements || []).filter((id) => SUPPLEMENT[id]);
+  const week = WEEK_PLAN[c.weekPlanId] || null;
+  const weekTarget = c.kcalOverride > 0 ? c.kcalOverride : nt ? Math.round(nt.kcal) : null;
+  const weekSug = suggestWeekPlan(weekTarget);
   const dietTargets = () => {
     if (!plan || !nt) return null;
     const t = planTargets(plan, { tdee: nt.tdee, kg: w.value });
@@ -52,11 +57,19 @@ export async function renderClientPlan(root, c0) {
       ${menuHtml(plan, t)}
       <details><summary class="lbl" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Мјере руком (без ваге)</summary>${handHtml(t, plan.meals.length)}</details>`
       : '<p class="muted small">За прилагођен јеловник потребни су пол, датум рођења, висина и мјерење масе.</p>') : '<p class="muted small">Изаберите посни или мрсни план — јеловник ће се прерачунати на потрошњу и масу клијента.</p>'}
+    <div class="card pad stack" style="background:var(--surface-2)"><div class="row between"><b>Седмодневни посни план (Посно & Фит)</b><a class="btn sm" href="#/ishrana/posno-fit">Кувар и водич</a></div>
+      <div class="fgrid"><div class="field"><label for="wp">План</label><select id="wp" class="inp"><option value="">— није изабран —</option>${WEEK_PLANS.map((x) => `<option value="${x.id}" ${x.id === c.weekPlanId ? 'selected' : ''}>${esc(x.name)} (${fmtNum(x.kcal, 0)} kcal)</option>`).join('')}</select></div></div>
+      ${week ? `${fitHtml(week, weekTarget, w?.value)}
+        <div class="row"><a class="btn primary" href="#/posno-stampa/${week.id}/${c.id}">Штампај / PDF за клијента</a></div>
+        <details><summary class="lbl" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Јеловник по данима (7 дана) ▾</summary>${weekPlanHtml(week)}</details>`
+        : `<p class="small muted">Седам дана посних оброка са рецептима из кувара (иста јела, стандардна или већа порција).${weekSug ? ` За циљ од ~${fmtNum(weekTarget, 0)} kcal најближи је „${esc(weekSug.plan.name)}“.` : ''}</p>`}</div>
     <div><div class="lbl">Суплементи клијента</div><div class="chips">${SUPPLEMENTS.filter((x) => x.ev !== 'X').map((x) => `<button class="qchip ${supps.includes(x.id) ? 'on' : ''}" data-sup="${x.id}">${esc(x.name)}</button>`).join('')}</div>
       ${supps.length ? `<ul class="find small">${supps.map((id) => { const x = SUPPLEMENT[id]; return `<li><b>${esc(x.name)}</b> (${EVIDENCE[x.ev].label.toLowerCase()}): ${esc(x.dose)} ${esc(x.timing)}${plan && plan.cat === 'posno' ? ' Пост: ' + esc(x.posno) : ''}</li>`; }).join('')}</ul>` : '<p class="small muted">Додирните суплемент да га додате клијенту (опис и упозорења: Исхрана → Суплементи).</p>'}</div>
   </section>`; };
   const bindDiet = () => {
     root.querySelector('#dp').onchange = async (e) => { if (await save(() => repo.saveClient({ id: c.id, dietPlanId: e.target.value || null }))) re(); };
+    root.querySelector('#wp').onchange = async (e) => { if (await save(() => repo.saveClient({ id: c.id, weekPlanId: e.target.value || null }))) re(); };
+    root.querySelectorAll('[data-recipe]').forEach((b) => (b.onclick = () => openRecipe(b.dataset.recipe)));
     root.querySelector('#dkc').onchange = async (e) => { const n = parseNum(e.target.value); if (Number.isNaN(n) || (n !== null && (n < 800 || n > 7000))) { e.target.classList.add('bad'); toast('Унос између 800 и 7000 kcal, или празно.', 'bad'); return; } if (await save(() => repo.saveClient({ id: c.id, kcalOverride: n || null }))) re(); };
     root.querySelectorAll('[data-sup]').forEach((b) => (b.onclick = async () => { const id = b.dataset.sup; const next = supps.includes(id) ? supps.filter((x) => x !== id) : [...supps, id]; if (await save(() => repo.saveClient({ id: c.id, supplements: next }))) re(); }));
   };

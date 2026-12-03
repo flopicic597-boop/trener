@@ -23,6 +23,7 @@ import * as findings from './ui/views/findings.js';
 import * as schedule from './ui/views/schedule.js';
 import * as report from './ui/views/report.js';
 import * as atlas from './ui/views/atlas.js';
+import * as posnofit from './ui/views/posnofit.js';
 import { esc } from './lib/util.js';
 import * as cloud from './sync/auto.js';
 
@@ -58,6 +59,7 @@ const ROUTES = {
   izvjestaj: [report.render, 'klijenti'],
   atlas: [atlas.render, 'atlas'],
   ishrana: [nutrition.render, 'ishrana'],
+  'posno-stampa': [posnofit.renderPrint, 'ishrana'],
 };
 
 function shell() {

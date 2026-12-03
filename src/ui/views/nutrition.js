@@ -7,8 +7,9 @@ import { SUPPLEMENTS, EVIDENCE, THYROID_NOTES } from '../../data/supplements.js'
 import { scaleMeals, mealTotals, planTargets, handPortions } from '../../domain/nutrition.js';
 import { ageAt, nutritionTargets } from '../../domain/assessment.js';
 import { clientCurrent } from './plan.js';
+import { renderTab as posnoFitTab } from './posnofit.js';
 
-const st = { tab: 'planovi', cat: 'mrsno', goal: '', kg: 75, tdee: 2500, cid: '', fast: '' };
+const st = { tab: 'planovi', cat: 'mrsno', goal: '', kg: 75, tdee: 2500, cid: '', fast: '', pfGoal: 1 };
 
 const r0 = (n) => fmtNum(Math.round(n), 0);
 const macroLine = (t) => `${r0(t.kcal)} kcal · П ${r0(t.p)} g · УХ ${r0(t.c)} g · М ${r0(t.f)} g`;
@@ -62,7 +63,7 @@ export async function clientTargetsBase(c) {
 export async function render(main, [tab] = []) {
   if (tab) st.tab = tab;
   const clients = await repo.listClients();
-  const TABS = [['planovi', 'Планови исхране'], ['suplementi', 'Суплементи'], ['ruka', 'Мјере руком'], ['namirnice', 'Намирнице']];
+  const TABS = [['planovi', 'Планови исхране'], ['posno-fit', 'Посно & Фит (7 дана)'], ['suplementi', 'Суплементи'], ['ruka', 'Мјере руком'], ['namirnice', 'Намирнице']];
   main.innerHTML = `<div class="wrap">
     <div class="phead"><div><div class="eyebrow">Исхрана и суплементација</div><h1>Исхрана</h1></div></div>
     <nav class="tabs">${TABS.map(([k, v]) => `<a href="#/ishrana/${k}" class="${k === st.tab ? 'on' : ''}">${v}</a>`).join('')}</nav>
@@ -72,6 +73,7 @@ export async function render(main, [tab] = []) {
   if (st.tab === 'suplementi') return suppTab(box);
   if (st.tab === 'namirnice') return foodsTab(box);
   if (st.tab === 'ruka') return handTab(box, clients);
+  if (st.tab === 'posno-fit') return pfTab(box, clients);
   return plansTab(box, clients);
 }
 
@@ -128,6 +130,14 @@ function foodsTab(box) {
     box.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { st.fast = b.dataset.f; draw(); }));
   };
   draw();
+}
+
+const PF_GOALS = [[1, 'Одржавање'], [0.85, 'Мршављење (−15 %)'], [1.1, 'Маса (+10 %)']];
+async function pfTab(box, clients) {
+  box.innerHTML = `${await controlsHtml(clients)}<div class="seg">${PF_GOALS.map(([f, l]) => `<button data-pfg="${f}" class="${st.pfGoal === f ? 'on' : ''}">${l}</button>`).join('')}</div><div id="pfbox" class="stack"></div>`;
+  bindControls(box, clients, () => pfTab(box, clients));
+  box.querySelectorAll('[data-pfg]').forEach((b) => (b.onclick = () => { st.pfGoal = Number(b.dataset.pfg); pfTab(box, clients); }));
+  await posnoFitTab(box.querySelector('#pfbox'), { clients, kg: st.kg, tdee: Math.round(st.tdee * st.pfGoal), cid: st.cid });
 }
 
 async function handTab(box, clients) {

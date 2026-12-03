@@ -133,7 +133,8 @@ export async function renderEditor(main, [id]) {
 const lib = { cat: 'loss' };
 
 function itemLine(x, ex) {
-  const dose = x.sec != null ? `${x.sets} × ${x.sec >= 120 ? Math.round(x.sec / 60) + ' мин' : x.sec + ' с'}` : `${x.sets} × ${x.reps}`;
+  const reps = Array.isArray(x.reps) ? [...new Set(x.reps)].join('/') : x.reps === null ? 'отказ' : x.reps;
+  const dose = x.sec != null ? `${x.sets} × ${x.sec >= 120 ? Math.round(x.sec / 60) + ' мин' : x.sec + ' с'}` : `${x.sets} × ${reps}`;
   const extra = [x.tempo ? 'темпо ' + fmtTempo(x.tempo) : '', x.rest ? 'пауза ' + x.rest + ' с' : ''].filter(Boolean).join(' · ');
   return `<div class="litem" style="cursor:default;min-height:0;padding:7px 0"><div class="grow"><b>${esc(ex?.name || x.id)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
     <div style="text-align:right"><b class="num">${dose}</b>${extra ? `<small class="muted" style="display:block">${extra}</small>` : ''}</div></div>`;
@@ -147,6 +148,7 @@ export async function renderLibrary(main) {
     <div class="phead"><div><div class="eyebrow">Библиотека</div><h1>Готови програми</h1></div></div>
     <p class="small muted">Планови по општеприхваћеним смјерницама за тренинг. „Додај у моје програме“ прави по један шаблон за сваки дан плана (за клијента или као општи шаблон), а затим их мијењате и заказујете као и остале програме. Килаже су празне — уписујете их по клијенту.</p>
     <div class="chips">${LIB_CATEGORIES.map(([k, v]) => `<button class="qchip ${lib.cat === k ? 'on' : ''}" data-cat="${k}">${v} (${PROGRAM_LIBRARY.filter((p) => p.cat === k).length})</button>`).join('')}</div>
+    ${lib.cat.startsWith('sl-') ? `<div class="banner info small"><div><b>SIMPLE LIFESTYLE PROGRAM — проф. Марко Вукотић.</b> Циклус од 4 седмице (${lib.cat === 'sl-m' ? '5 тренинга седмично, хипертрофија' : '4 тренинга седмично, програм за жене'}). Сваки тренинг: мобилност → кор → главни дио → кардио 20 мин. Прије сваке вјежбе 2–3 загријавајуће серије; одмор између серија 1:30–3 мин. „Додај цијели циклус“ прави шаблоне за све 4 седмице одједном.</div></div>` : ''}
     ${lib.cat.startsWith('hashi') ? '<div class="banner warn small"><div><b>Хашимото:</b> програм је за особе са стабилном терапијом и сагласношћу љекара. Ово није медицински савјет — при погоршању симптома клијента упутити ендокринологу.</div></div>' : ''}
     ${plans.map((p) => `<details class="card pad">
       <summary style="cursor:pointer;list-style:none"><div class="row between" style="gap:8px;align-items:flex-start"><div class="grow"><h3 style="margin:0">${esc(p.name)}</h3>
@@ -157,26 +159,28 @@ export async function renderLibrary(main) {
         <div><div class="lbl">Принципи</div><ul class="find">${p.principles.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></div>
         <div><div class="lbl">Прогресија</div><p>${esc(p.progression)}</p></div>
         ${p.dayList.map((d) => `<div class="card pad" style="background:var(--surface-2)"><div class="lbl">${esc(d.name)}</div><div class="list">${d.items.map((x) => itemLine(x, exMap.get(x.id))).join('')}</div></div>`).join('')}
-        <div class="row"><button class="btn primary" data-add="${p.id}">Додај у моје програме</button></div>
+        <div class="row"><button class="btn primary" data-add="${p.id}">Додај ову седмицу у моје програме</button>${p.cycle ? `<button class="btn" data-cycle="${p.cycle}">Додај цијели циклус (${PROGRAM_LIBRARY.filter((x) => x.cycle === p.cycle).length} седмице)</button>` : ''}</div>
       </div></details>`).join('')}
   </div>`;
   main.querySelectorAll('[data-cat]').forEach((b) => (b.onclick = () => { lib.cat = b.dataset.cat; renderLibrary(main); }));
-  main.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => addPlanDialog(PROGRAM_LIBRARY.find((p) => p.id === b.dataset.add), clients, exMap)));
+  main.querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => addPlanDialog([PROGRAM_LIBRARY.find((p) => p.id === b.dataset.add)], clients, exMap)));
+  main.querySelectorAll('[data-cycle]').forEach((b) => (b.onclick = () => addPlanDialog(PROGRAM_LIBRARY.filter((p) => p.cycle === b.dataset.cycle), clients, exMap)));
 }
 
-function addPlanDialog(plan, clients, exMap) {
+function addPlanDialog(plans, clients, exMap) {
+  const n = plans.reduce((a, p) => a + p.dayList.length, 0);
   const m = openModal({
-    title: 'Додај план у програме',
-    body: `<p><b>${esc(plan.name)}</b></p><p class="small muted">Биће направљено ${plan.dayList.length} ${plan.dayList.length === 1 ? 'шаблон' : 'шаблона'}: ${plan.dayList.map((d) => esc(d.name)).join(', ')}.</p>
+    title: plans.length > 1 ? 'Додај цијели циклус у програме' : 'Додај план у програме',
+    body: `${plans.map((plan) => `<p><b>${esc(plan.name)}</b><br><span class="small muted">${plan.dayList.map((d) => esc(d.name)).join(', ')}</span></p>`).join('')}<p class="small muted">Биће направљено ${n} ${n === 1 ? 'шаблон' : 'шаблона'} (по један за сваки тренинг).</p>
       <div class="field"><label for="lc">Коме</label><select id="lc" class="inp"><option value="">Општи шаблон</option>${clients.map((c) => `<option value="${c.id}">${esc(fullName(c))}</option>`).join('')}</select></div>`,
     foot: '<button class="btn" data-close>Одустани</button><button class="btn primary" id="lok">Додај</button>',
   });
   m.querySelector('#lok').onclick = async () => {
     const clientId = m.querySelector('#lc').value || null;
     const ok = await save(async () => {
-      for (const d of plan.dayList) await repo.saveProgram({ name: `${plan.name} — ${d.name}`, note: planNote(plan, d), clientId, items: dayToItems(d, exMap) });
+      for (const plan of plans) for (const d of plan.dayList) await repo.saveProgram({ name: `${plan.name} — ${d.name}`, note: planNote(plan, d), clientId, items: dayToItems(d, exMap) });
       return true;
     });
-    if (ok) { closeModal(); toast(`Додато у програме: ${plan.dayList.length}.`); location.hash = '#/programi'; }
+    if (ok) { closeModal(); toast(`Додато у програме: ${n}.`); location.hash = '#/programi'; }
   };
 }

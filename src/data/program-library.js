@@ -3,6 +3,8 @@
 // Вјежбе су из уграђене библиотеке (exercises-seed.js). Килаже су празне: тренер их уписује по клијенту.
 // Садржај је оригиналан, по општеприхваћеним смјерницама (ACSM, NSCA, прегледни радови о
 // хипертрофији и о вјежбању код хипотиреозе), и није медицински савјет.
+// Програми Simple Lifestyle (Upper & Lower, мушкарци и жене) су у program-library-sl.js.
+import { SL_PLANS } from './program-library-sl.js';
 
 /** Вјежба са понављањима: [id, серије, понављања, пауза (с), темпо, напомена] */
 const R = (id, sets, reps, rest, tempo = null, note = '') => ({ id, sets, reps, rest, tempo, note });
@@ -15,6 +17,8 @@ export const LIB_CATEGORIES = [
   ['hashi-f', 'Хашимото — жене'],
   ['hashi-m', 'Хашимото — мушкарци'],
   ['split', 'Сплит системи'],
+  ['sl-m', 'Upper & Lower — мушкарци'],
+  ['sl-f', 'Upper & Lower — жене'],
 ];
 
 const HASHI_SAFETY = [
@@ -473,6 +477,7 @@ export const PROGRAM_LIBRARY = [
       ] },
     ],
   },
+  ...SL_PLANS,
 ];
 
 /** Претвара дан плана у ставке програма (формат repo.saveProgram) */
@@ -483,11 +488,13 @@ export function dayToItems(day, exMap) {
     const set = isTime
       ? { reps: null, weightKg: null, durationSec: x.sec ?? 60, tempo: null, restSec: x.rest }
       : { reps: x.reps, weightKg: null, durationSec: null, tempo: x.tempo || null, restSec: x.rest };
-    return { exerciseId: x.id, note: x.note || '', sets: Array.from({ length: x.sets }, () => ({ ...set })) };
+    // reps може бити низ (различита понављања по серији) или null (до отказа)
+    const repsAt = (i) => (Array.isArray(x.reps) ? x.reps[i] ?? x.reps[x.reps.length - 1] : set.reps);
+    return { exerciseId: x.id, note: x.note || '', sets: Array.from({ length: x.sets }, (_, i) => (isTime ? { ...set } : { ...set, reps: repsAt(i) })) };
   });
 }
 
 /** Напомена програма: циљ, учесталост и прогресија плана */
 export function planNote(plan, day) {
-  return `${plan.name} · ${day.name}. Циљ: ${plan.goal} Учесталост: ${plan.days}. Прогресија: ${plan.progression}`;
+  return `${plan.name} · ${day.name}. Циљ: ${plan.goal} Учесталост: ${plan.days}. Прогресија: ${plan.progression}${plan.source ? ' Извор: ' + plan.source + '.' : ''}`;
 }

@@ -412,3 +412,13 @@ details.muscle[open]>summary{border-bottom:1px solid var(--line)}
 .mdl dt{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
 .mdl dd{margin:0}
 @media (max-width:640px){.mdl{grid-template-columns:1fr}.mdl dd{margin-bottom:6px}}
+
+/* Посно & Фит */
+.banner.ok{background:var(--ok-soft);border-color:var(--ok)}
+.linkbtn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 50%,transparent);text-underline-offset:3px}
+.linkbtn:hover{color:var(--accent)}
+@media print{
+  .pf-day{break-inside:avoid;background:#fff!important;border:1px solid #ccc}
+  .report .paper h2{break-after:avoid}
+  .report .paper details{display:block}
+}

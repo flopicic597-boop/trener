@@ -6,6 +6,7 @@ import { BUILTIN_EXERCISES } from './exercises-seed.js';
 import { DEFAULT_OPTIONS, validateClient, validateSession, validateSet, validateExercise, normalizeTempo } from '../domain/rules.js';
 import { validatePayment, validatePackage } from '../domain/membership.js';
 import { validateGoal } from '../domain/goals.js';
+import { validateRecipe, validateMealPlan, nextOwnCode, emptyWeek } from '../domain/content.js';
 import { validateFinding } from '../domain/findings.js';
 
 /** Највећа величина једне приложене датотеке налаза */
@@ -394,6 +395,38 @@ export function createRepo(db) {
       const a = await db.attachments.get(id);
       return put('attachments', { ...a, deleted: 1, data: '' });
     },
+
+    /* ---------------- Лаб: рецепти и планови исхране ---------------- */
+    async listRecipes() { return (await db.recipes.toArray()).filter(live); },
+    async saveRecipe(data) {
+      let isNew = !data.id;
+      let base = isNew ? null : (await db.recipes.get(data.id)) || { id: data.id, code: data.code, baseCode: data.baseCode || null };
+      // измјена уграђеног рецепта: увијек исти запис по шифри (и када је раније враћен оригинал)
+      if (isNew && data.baseCode) {
+        base = (await db.recipes.where('code').equals(data.baseCode).toArray()).find((r) => r.baseCode === data.baseCode) || null;
+        if (base) isNew = false;
+      }
+      if (isNew) {
+        const used = (await db.recipes.toArray()).map((r) => r.code);
+        base = { id: uid(), code: data.baseCode || nextOwnCode(used), baseCode: null };
+      }
+      const r = { ...(base || {}), ...data, id: base.id, code: data.baseCode || base.code || data.code, deleted: 0 };
+      r.name = (r.name || '').trim(); r.prep = (r.prep || '').trim(); r.tip = (r.tip || '').trim();
+      check(validateRecipe(r));
+      return put('recipes', JSON.parse(JSON.stringify(r)), isNew);
+    },
+    async deleteRecipe(id) { return patch('recipes', id, { deleted: 1 }); },
+    async listMealPlans() { return (await db.mealPlans.toArray()).filter(live); },
+    async getMealPlan(id) { const p = await db.mealPlans.get(id); return live(p) ? p : null; },
+    async saveMealPlan(data) {
+      const isNew = !data.id;
+      const base = isNew ? { id: uid(), name: '', sex: '', kcal: null, note: '', days: emptyWeek() } : (await db.mealPlans.get(data.id)) || {};
+      const p = { ...base, ...data, id: base.id || data.id };
+      p.name = (p.name || '').trim(); p.note = (p.note || '').trim();
+      check(validateMealPlan(p));
+      return put('mealPlans', JSON.parse(JSON.stringify(p)), isNew);
+    },
+    async deleteMealPlan(id) { return patch('mealPlans', id, { deleted: 1 }); },
 
     /* ---------------- пакети тренинга ---------------- */
     async listPackages({ clientId } = {}) {

@@ -39,15 +39,15 @@ export function openRecipe(code) {
 
 /* -------------------- седмични план -------------------- */
 export function weekPlanHtml(plan, { print = false } = {}) {
-  return `<div class="stack" style="gap:10px">${plan.days.map((d) => `<section class="card pad pf-day" style="background:var(--surface-2)">
-    <div class="row between" style="align-items:flex-start;gap:8px"><div><h3 style="margin:0">${esc(d.day)}</h3><span class="chip ${d.fish ? 'warn' : 'muted'}">${esc(d.type)}</span></div>
+  return `<div class="stack" style="gap:10px">${plan.days.filter((d) => d.meals.length).map((d) => `<section class="card pad pf-day" style="background:var(--surface-2)">
+    <div class="row between" style="align-items:flex-start;gap:8px"><div><h3 style="margin:0">${esc(d.day)}</h3>${d.type ? `<span class="chip ${d.fish ? 'warn' : 'muted'}">${esc(d.type)}</span>` : ''}</div>
       <div class="small muted" style="text-align:right">${totStr(d.tot)}</div></div>
-    <div class="tscroll"><table class="tbl"><tbody>${d.meals.map(([slot, code, size]) => { const r = RECIPE[code]; const i = size === 'big' ? 1 : 0; return `<tr>
+    <div class="tscroll"><table class="tbl"><tbody>${d.meals.filter((m) => RECIPE[m[1]]).map(([slot, code, size]) => { const r = RECIPE[code]; const i = size === 'big' ? 1 : 0; return `<tr>
       <td class="small muted" style="width:120px">${esc(slot)}</td>
       <td><span class="chip accent" style="margin-right:6px">${esc(code)}</span>${print ? `<b>${esc(r.name)}</b>` : `<button class="linkbtn" data-recipe="${code}"><b>${esc(r.name)}</b></button>`}</td>
       <td class="small" style="white-space:nowrap">${PORTION[size]}</td>
       <td class="r small muted" style="white-space:nowrap">${n0(r.m[0][i])} kcal · П ${n1(r.m[1][i])} g</td></tr>`; }).join('')}</tbody></table></div>
-    <div class="small"><b>Додаци:</b> ${d.dodaci.length ? esc(d.dodaci.join('; ')) : 'без додатака'} · <b>Напитак:</b> ${esc(d.drink)} (без шећера)</div>
+    <div class="small"><b>Додаци:</b> ${d.dodaci.length ? esc(d.dodaci.join('; ')) : 'без додатака'}${d.drink ? ` · <b>Напитак:</b> ${esc(d.drink)} (без шећера)` : ''}</div>
   </section>`).join('')}
   <div class="banner info small"><div><b>Дневни просјек:</b> ${totStr(plan.avg)} · циљ плана око ${fmtNum(plan.kcal, 0)} kcal и ${plan.protein[0]}–${plan.protein[1]} g протеина дневно.</div></div></div>`;
 }
@@ -85,9 +85,10 @@ export async function renderTab(box, { clients = [], kg, tdee, cid } = {}) {
   const draw = () => {
     let body = '';
     if (st.sub === 'plan') {
+      if (!WEEK_PLAN[st.plan]) st.plan = WEEK_PLANS[0].id;
       const plan = WEEK_PLAN[st.plan];
       const c = clients.find((x) => x.id === cid);
-      body = `<div class="row between" style="flex-wrap:wrap;gap:8px"><div class="seg">${WEEK_PLANS.map((p) => `<button data-plan="${p.id}" class="${st.plan === p.id ? 'on' : ''}">${p.sex === 'f' ? 'Жене' : 'Мушкарци'} · ${fmtNum(p.kcal, 0)} kcal</button>`).join('')}</div>
+      body = `<div class="row between" style="flex-wrap:wrap;gap:8px"><div class="seg">${WEEK_PLANS.map((p) => `<button data-plan="${p.id}" class="${st.plan === p.id ? 'on' : ''}">${esc(p.own ? p.short : p.short[0].toUpperCase() + p.short.slice(1))} · ${fmtNum(p.kcal, 0)} kcal</button>`).join('')}</div>
         <div class="row"><button class="btn" data-shop>Листа за куповину</button><a class="btn primary" href="#/posno-stampa/${plan.id}${c ? '/' + c.id : ''}">Штампај / PDF за клијента</a></div></div>
         ${tdee ? fitHtml(plan, tdee, kg) : ''}
         <details class="card pad"><summary class="lbl" style="cursor:pointer">О плану: правила, пост на води, хидратација ▾</summary><div class="stack" style="margin-top:10px">${rulesHtml()}</div></details>
@@ -238,7 +239,7 @@ export async function renderCalc(main) {
         <div class="chips" id="kfast"></div>
         <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="knooil" ${s.noOil ? 'checked' : ''} style="width:20px;height:20px;margin-top:2px;flex:none">
           <span><b>Спрема се без додатог уља (пост на води)</b><span class="small muted" style="display:block">Јела која траже уље или рибу постају недоступна, а маслиново уље излази са листе.</span></span></label>
-        <div class="row" style="flex-wrap:wrap;gap:8px"><span class="small muted">Брзи избор:</span>${WEEK_PLANS.map((p) => `<button class="btn" type="button" data-fromplan="${p.id}">Јела из плана — ${p.sex === 'f' ? 'жене' : 'мушкарци'}</button>`).join('')}<button class="btn" type="button" id="kclear">Поништи избор</button></div>
+        <div class="row" style="flex-wrap:wrap;gap:8px"><span class="small muted">Брзи избор:</span>${WEEK_PLANS.map((p) => `<button class="btn" type="button" data-fromplan="${p.id}">Јела из плана — ${esc(p.short)}</button>`).join('')}<button class="btn" type="button" id="kclear">Поништи избор</button></div>
         <div class="stack" id="krecipes" style="gap:10px"></div></section>
       <section class="card pad stack"><h2 style="margin:0">2. За колико особа се кува?</h2>
         <div class="row" style="flex-wrap:wrap;gap:16px">
@@ -280,7 +281,7 @@ export async function renderCalc(main) {
   main.querySelectorAll('[data-fromplan]').forEach((b) => (b.onclick = () => {
     const p = WEEK_PLAN[b.dataset.fromplan];
     s.codes = [...new Set(p.days.flatMap((d) => d.meals.map((m) => m[1])))];
-    if (p.sex === 'f') { s.w = Math.max(s.w, 1); } else { s.m = Math.max(s.m, 1); }
+    if (p.sex === 'm') { s.m = Math.max(s.m, 1); } else { s.w = Math.max(s.w, 1); }
     $('#kw').value = s.w; $('#km').value = s.m;
     save(); drawRecipes(); drawResult();
   }));

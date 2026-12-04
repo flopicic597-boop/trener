@@ -4,10 +4,10 @@
 import Dexie from 'dexie';
 
 export const DB_NAME = 'trener-evidencija';
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 /** Табеле које се извозе/увозе и синхронизују по стабилном id-у */
-export const SYNC_TABLES = ['clients', 'exercises', 'programs', 'sessions', 'sessionExercises', 'sets', 'options', 'payments', 'findings', 'attachments', 'packages', 'goals'];
+export const SYNC_TABLES = ['clients', 'exercises', 'programs', 'sessions', 'sessionExercises', 'sets', 'options', 'payments', 'findings', 'attachments', 'packages', 'goals', 'recipes', 'mealPlans'];
 
 export const SCHEMA_V1 = {
   clients: 'id, updatedAt',
@@ -60,6 +60,9 @@ export function createDb(name = DB_NAME, opts = {}) {
 
   // Верзија 5: пакети тренинга и циљеви клијената. Само нове табеле.
   db.version(5).stores({ packages: 'id, clientId, updatedAt', goals: 'id, clientId, updatedAt' });
+
+  // Верзија 6: Лаб — сопствени и измијењени рецепти и сопствени седмични планови исхране. Само нове табеле.
+  db.version(6).stores({ recipes: 'id, code, updatedAt', mealPlans: 'id, updatedAt' });
 
   return db;
 }

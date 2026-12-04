@@ -50,7 +50,7 @@ describe('нови подаци у бази, копији и увозу', () => 
     await expect(A.saveGoal({ clientId: c.id, title: '', kind: 'param', startDate: '2026-11-01' })).rejects.toThrow();
 
     const file = JSON.parse(JSON.stringify(await exportBackup(A.db)));
-    expect(file.formatVersion).toBe(3);
+    expect(file.formatVersion).toBe(4);
     const v = validateBackup(file);
     expect(v.ok).toBe(true);
     const B = createRepo(createDb('pg-' + Math.random())); await B.init();

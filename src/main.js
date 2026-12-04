@@ -31,6 +31,8 @@ import * as schedule from './ui/views/schedule.js';
 import * as report from './ui/views/report.js';
 import * as atlas from './ui/views/atlas.js';
 import * as posnofit from './ui/views/posnofit.js';
+import * as lab from './ui/views/lab.js';
+import { loadLab } from './data/lab.js';
 import { esc } from './lib/util.js';
 import * as cloud from './sync/auto.js';
 
@@ -42,32 +44,47 @@ const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="cur
 const ICO_BOOK = ico('<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>');
 const ICO_LEAF = ico('<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15"/><path d="M5 19 13 11"/>');
 const ICO_MORE = ico('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>');
+const ICO_LAB = ico('<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>');
+const ICO_REC = ico('<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>');
+const ICO_PLAN = ico('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>');
 const ICO_CALC = ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>');
 
-/** Главни мени, сложен по цјелинама: клијенти → тренинг → исхрана → подаци */
-const NAV_GROUPS = [
-  ['Клијенти', [
-    ['klijenti', 'Клијенти', ICONS.users],
-    ['raspored', 'Распоред', ICONS.cal],
-    ['pregled', 'Преглед по данима', ICONS.list],
-    ['napredak', 'Напредак', ICONS.chart],
-    ['clanarine', 'Чланарине', ICONS.card],
+/** Два радна простора: ЕВИДЕНЦИЈА (клијенти и рад са њима) и ЛАБ (радионица за садржај) */
+const WORKSPACES = [
+  ['ev', 'Евиденција', 'klijenti', [
+    ['Клијенти', [
+      ['klijenti', 'Клијенти', ICONS.users],
+      ['raspored', 'Распоред', ICONS.cal],
+      ['pregled', 'Преглед по данима', ICONS.list],
+      ['napredak', 'Напредак', ICONS.chart],
+      ['clanarine', 'Чланарине', ICONS.card],
+    ]],
+    ['Подаци', [
+      ['podaci', 'Подаци и копије', ICONS.data],
+    ]],
   ]],
-  ['Тренинг', [
-    ['programi', 'Моји програми', ICONS.list],
-    ['gotovi-programi', 'Готови програми', ICO_BOOK],
-    ['biblioteka', 'Библиотека вјежби', ICONS.dumbbell],
-    ['atlas', 'Атлас тијела', ICONS.body],
-  ]],
-  ['Исхрана', [
-    ['ishrana', 'Исхрана', ICONS.food],
-    ['ishrana/posno-fit', 'Посно & Фит', ICO_LEAF],
-    ['posno-kalkulator', 'Калкулатор намирница', ICO_CALC],
-  ]],
-  ['Подаци', [
-    ['podaci', 'Подаци и копије', ICONS.data],
+  ['lab', 'Лаб', 'lab', [
+    ['Радионица', [
+      ['lab', 'Почетна Лаба', ICO_LAB],
+    ]],
+    ['Тренинг', [
+      ['programi', 'Моји програми', ICONS.list],
+      ['gotovi-programi', 'Готови програми', ICO_BOOK],
+      ['biblioteka', 'Библиотека вјежби', ICONS.dumbbell],
+      ['atlas', 'Атлас тијела', ICONS.body],
+    ]],
+    ['Исхрана', [
+      ['recepti', 'Рецепти', ICO_REC],
+      ['planovi-ishrane', 'Планови исхране', ICO_PLAN],
+      ['posno-kalkulator', 'Калкулатор намирница', ICO_CALC],
+      ['ishrana/posno-fit', 'Посно & Фит', ICO_LEAF],
+      ['ishrana', 'Исхрана — алати', ICONS.food],
+    ]],
   ]],
 ];
+const wsOf = (nav) => (WORKSPACES.find(([, , , groups]) => groups.some(([, items]) => items.some((i) => i[0] === nav))) || WORKSPACES[0])[0];
+const lastIn = { ev: '#/klijenti', lab: '#/lab' }; // посљедња страница у сваком простору
+const navHtml = (groups, sec = 'nav-sec', wrap = (x) => x) => groups.map(([g, items]) => `<div class="${sec}">${g}</div>${wrap(items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}" title="${label}">${i}<span>${label}</span></a>`).join(''))}`).join('');
 const ROUTES = {
   klijenti: [clients.render, 'klijenti'],
   klijent: [client.render, 'klijenti'],
@@ -87,6 +104,11 @@ const ROUTES = {
   ishrana: [nutrition.render, 'ishrana'],
   'posno-stampa': [posnofit.renderPrint, 'ishrana/posno-fit'],
   'posno-kalkulator': [posnofit.renderCalc, 'posno-kalkulator'],
+  lab: [lab.renderHome, 'lab'],
+  recepti: [lab.renderRecipes, 'recepti'],
+  recept: [lab.renderRecipeEditor, 'recepti'],
+  'planovi-ishrane': [lab.renderMealPlans, 'planovi-ishrane'],
+  'plan-ishrane': [lab.renderMealPlanEditor, 'planovi-ishrane'],
 };
 
 /** Доња трака на телефону (iPhone): четири најчешћа дијела + „Још“ са цијелим менијем */
@@ -94,7 +116,7 @@ const TABBAR = [
   ['klijenti', 'Клијенти', ICONS.users, ['klijenti']],
   ['raspored', 'Распоред', ICONS.cal, ['raspored']],
   ['programi', 'Тренинг', ICONS.dumbbell, ['programi', 'gotovi-programi', 'biblioteka', 'atlas']],
-  ['ishrana', 'Исхрана', ICONS.food, ['ishrana', 'ishrana/posno-fit', 'posno-kalkulator']],
+  ['lab', 'Лаб', ICO_LAB, ['lab', 'recepti', 'planovi-ishrane', 'ishrana', 'ishrana/posno-fit', 'posno-kalkulator']],
 ];
 const tabFor = (nav) => (TABBAR.find((t) => t[3].includes(nav)) || ['more'])[0];
 
@@ -102,8 +124,9 @@ function shell() {
   document.getElementById('app').innerHTML = `<div class="app">
     <aside class="side">
       <div class="brand">${LOGO}
-        <div><b>Тренер</b><small>евиденција</small></div></div>
-      <nav class="nav" aria-label="Главна навигација">${NAV_GROUPS.map(([g, items]) => `<div class="nav-sec">${g}</div>${items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}" title="${label}">${i}<span>${label}</span></a>`).join('')}`).join('')}</nav>
+        <div><b>Тренер</b><small id="wsname">евиденција</small></div></div>
+      <div class="ws" role="tablist" aria-label="Радни простор">${WORKSPACES.map(([k, label]) => `<a href="#/" data-ws="${k}" role="tab">${label}</a>`).join('')}</div>
+      ${WORKSPACES.map(([k, label, , groups]) => `<nav class="nav" data-wsnav="${k}" aria-label="${label}">${navHtml(groups)}</nav>`).join('')}
       <div class="side-foot"><div>Резервна копија:<br><b id="lastbk" style="color:var(--side-fg)">…</b></div>
         <button id="theme">Тема: аутоматски</button><div>Ради без интернета. Подаци остају на овом уређају.</div></div>
     </aside>
@@ -112,7 +135,7 @@ function shell() {
       <button type="button" data-tab="more" id="moreBtn" aria-haspopup="dialog">${ICO_MORE}<span>Још</span></button></nav>
     <div class="sheet-bg" id="more" hidden><div class="sheet" role="dialog" aria-label="Цијели мени">
       <div class="sheet-grip"></div>
-      ${NAV_GROUPS.map(([g, items]) => `<div class="sheet-sec">${g}</div><div class="sheet-grid">${items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}">${i}<span>${label}</span></a>`).join('')}</div>`).join('')}
+      ${WORKSPACES.map(([k, label, , groups]) => `<div class="sheet-ws">${label}</div>${navHtml(groups, 'sheet-sec', (x) => `<div class="sheet-grid">${x}</div>`)}`).join('')}
       <div class="sheet-foot"><span>Резервна копија: <b id="lastbk2">…</b></span><button type="button" id="theme2" class="btn">Промијени тему</button></div>
     </div></div>
     <div id="syncbar" class="syncbar" hidden></div>
@@ -126,6 +149,11 @@ async function route() {
   const [view, ...params] = parts;
   const [fn, navKey] = ROUTES[view] || ROUTES.klijenti;
   const nav = view === 'ishrana' && params[0] === 'posno-fit' ? 'ishrana/posno-fit' : navKey;
+  const ws = wsOf(nav);
+  lastIn[ws] = location.hash || '#/klijenti';
+  document.querySelectorAll('[data-wsnav]').forEach((n) => { n.hidden = n.dataset.wsnav !== ws; });
+  document.querySelectorAll('[data-ws]').forEach((a) => { const on = a.dataset.ws === ws; a.classList.toggle('on', on); a.setAttribute('aria-selected', on); a.href = on ? (a.dataset.ws === 'ev' ? '#/klijenti' : '#/lab') : lastIn[a.dataset.ws]; });
+  document.getElementById('wsname').textContent = ws === 'lab' ? 'лаб' : 'евиденција';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === nav));
   const tab = tabFor(nav);
   document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
@@ -135,7 +163,7 @@ async function route() {
   // (нпр. послије чувања) уписује у одвојени елемент и не може да прекрије нову страницу
   const box = document.createElement('div');
   main.replaceChildren(box);
-  try { await fn(box, params); }
+  try { await loadLab(repo); await fn(box, params); }
   catch (e) {
     console.error(e);
     if (box.isConnected) box.innerHTML = `<div class="wrap"><div class="banner bad"><div><b>Грешка при приказу.</b><br>${esc(e.message || e)}</div></div></div>`;

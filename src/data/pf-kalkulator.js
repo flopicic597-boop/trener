@@ -10,6 +10,7 @@ export const PF_GROUPS = [
   ['voce', 'Воће'],
   ['masti', 'Масти, орашасти плодови и сјеменке'],
   ['desert', 'Биљна млијека и састојци за десерте'],
+  ['ostalo', 'Остало (сопствене намирнице)'],
 ];
 export const PF_FREQ = [
   ['m', 'Једном мјесечно', 'Житарице, брашна, суве махунарке, сјеменке, орашасти плодови, уље и друге намирнице дужег рока трајања. Обично се узима паковање које траје дуже од седмице — прије куповине провјерити шта већ има код куће.'],
@@ -159,7 +160,7 @@ export function calcShopping(codes, women = 1, men = 0, { noOil = false } = {}) 
   const sum = new Map();
   const push = (raw, q, u, code) => {
     if (q == null || !(q > 0) || isSkipped(raw)) return;
-    const info = ING[raw] || [raw, 'desert', 'm', ''];
+    const info = ING[raw] || [raw, 'ostalo', 'n', ''];
     const [name, group, freq, note] = info;
     if (noOil && name === OIL) return;
     const unit = name === 'Лимунов сок' ? 'ml' : u;

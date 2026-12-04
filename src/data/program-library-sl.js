@@ -1,4 +1,4 @@
-// SIMPLE LIFESTYLE PROGRAM (проф. Марко Вукотић): UPPER & LOWER BODY — хипертрофија (мушкарци)
+// UPPER & LOWER BODY — хипертрофија (мушкарци)
 // и UPPER & LOWER BODY FOR WOMEN. Свака седмица је засебан план; дан = један тренинг.
 // Структура тренинга из програма: 01 мобилност, 02 кор, 03 главни дио, 04 кардио 20 мин.
 // reps: број, низ (различита понављања по серији) или null = до отказа.
@@ -188,11 +188,11 @@ export const SL_PLANS = [
   ...build(M, 'sl-m', 'Upper & Lower хипертрофија (М)').map((p) => ({
     ...p, level: 'Средњи/напредни (искуство у тренингу)', days: '5× седмично: горњи–доњи–горњи–доњи–руке', weeks: `Седмица ${p.week} од 4`,
     goal: 'Хипертрофија: горњи и доњи дио тијела по два пута седмично и посебан дан за руке, уз кор и кардио на сваком тренингу.',
-    principles: SL_PRINCIPLES, progression: PROG, source: 'SIMPLE LIFESTYLE PROGRAM — проф. Марко Вукотић',
+    principles: SL_PRINCIPLES, progression: PROG,
   })),
   ...build(F, 'sl-f', 'Upper & Lower за жене').map((p) => ({
     ...p, level: 'Средњи (искуство у тренингу)', days: '4× седмично: горњи–доњи–горњи–доњи', weeks: `Седмица ${p.week} од 4`,
     goal: 'Обликовање и хипертрофија уз нагласак на седалне мишиће и ноге; горњи и доњи дио по два пута седмично, кор и кардио на сваком тренингу.',
-    principles: SL_PRINCIPLES, progression: PROG, source: 'SIMPLE LIFESTYLE PROGRAM — проф. Марко Вукотић',
+    principles: SL_PRINCIPLES, progression: PROG,
   })),
 ];

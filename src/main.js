@@ -6,6 +6,13 @@ import '@fontsource/exo-2/cyrillic-800.css';
 import '@fontsource/exo-2/latin-600.css';
 import '@fontsource/exo-2/latin-700.css';
 import '@fontsource/exo-2/latin-800.css';
+// коси (italic) рез за наслове, мени и дугмад
+import '@fontsource/exo-2/cyrillic-600-italic.css';
+import '@fontsource/exo-2/cyrillic-700-italic.css';
+import '@fontsource/exo-2/cyrillic-800-italic.css';
+import '@fontsource/exo-2/latin-600-italic.css';
+import '@fontsource/exo-2/latin-700-italic.css';
+import '@fontsource/exo-2/latin-800-italic.css';
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import { repo, flushSaves, hasUnsaved, ICONS, lastBackupText, toast, applyLook, getLook } from './ui/core.js';
@@ -30,17 +37,34 @@ import * as cloud from './sync/auto.js';
 /** Лого: хексагон и тег, у истом стилу као икона апликације */
 export const LOGO = '<svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p1)"/><stop offset="1" style="stop-color:var(--p2)"/></linearGradient></defs><path d="M24 3.5 41.8 13.75v20.5L24 44.5 6.2 34.25v-20.5Z" fill="none" stroke="url(#lg)" stroke-width="2.6" stroke-linejoin="round"/><path d="M11 24h26" stroke="url(#lg)" stroke-width="1.8" stroke-linecap="round"/><path d="M18.5 16v16M29.5 16v16" stroke="url(#lg)" stroke-width="4.6" stroke-linecap="round"/><path d="M14 20v8M34 20v8" stroke="url(#lg)" stroke-width="3" stroke-linecap="round"/></svg>';
 
-const NAV = [
-  ['klijenti', 'Клијенти', ICONS.users],
-  ['clanarine', 'Чланарине', ICONS.card],
-  ['raspored', 'Распоред', ICONS.cal],
-  ['pregled', 'Преглед по данима', ICONS.list],
-  ['napredak', 'Напредак', ICONS.chart],
-  ['programi', 'Програми', ICONS.list],
-  ['atlas', 'Атлас тијела', ICONS.body],
-  ['ishrana', 'Исхрана', ICONS.food],
-  ['biblioteka', 'Библиотека вјежби', ICONS.dumbbell],
-  ['podaci', 'Подаци и копије', ICONS.data],
+const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICO_BOOK = ico('<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>');
+const ICO_LEAF = ico('<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15"/><path d="M5 19 13 11"/>');
+const ICO_CALC = ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>');
+
+/** Главни мени, сложен по цјелинама: клијенти → тренинг → исхрана → подаци */
+const NAV_GROUPS = [
+  ['Клијенти', [
+    ['klijenti', 'Клијенти', ICONS.users],
+    ['raspored', 'Распоред', ICONS.cal],
+    ['pregled', 'Преглед по данима', ICONS.list],
+    ['napredak', 'Напредак', ICONS.chart],
+    ['clanarine', 'Чланарине', ICONS.card],
+  ]],
+  ['Тренинг', [
+    ['programi', 'Моји програми', ICONS.list],
+    ['gotovi-programi', 'Готови програми', ICO_BOOK],
+    ['biblioteka', 'Библиотека вјежби', ICONS.dumbbell],
+    ['atlas', 'Атлас тијела', ICONS.body],
+  ]],
+  ['Исхрана', [
+    ['ishrana', 'Исхрана', ICONS.food],
+    ['ishrana/posno-fit', 'Посно & Фит', ICO_LEAF],
+    ['posno-kalkulator', 'Калкулатор намирница', ICO_CALC],
+  ]],
+  ['Подаци', [
+    ['podaci', 'Подаци и копије', ICONS.data],
+  ]],
 ];
 const ROUTES = {
   klijenti: [clients.render, 'klijenti'],
@@ -50,7 +74,7 @@ const ROUTES = {
   napredak: [progress.render, 'napredak'],
   programi: [programs.render, 'programi'],
   program: [programs.renderEditor, 'programi'],
-  'gotovi-programi': [programs.renderLibrary, 'programi'],
+  'gotovi-programi': [programs.renderLibrary, 'gotovi-programi'],
   biblioteka: [library.render, 'biblioteka'],
   podaci: [data.render, 'podaci'],
   clanarine: [membership.render, 'clanarine'],
@@ -59,7 +83,8 @@ const ROUTES = {
   izvjestaj: [report.render, 'klijenti'],
   atlas: [atlas.render, 'atlas'],
   ishrana: [nutrition.render, 'ishrana'],
-  'posno-stampa': [posnofit.renderPrint, 'ishrana'],
+  'posno-stampa': [posnofit.renderPrint, 'ishrana/posno-fit'],
+  'posno-kalkulator': [posnofit.renderCalc, 'posno-kalkulator'],
 };
 
 function shell() {
@@ -67,7 +92,7 @@ function shell() {
     <aside class="side">
       <div class="brand">${LOGO}
         <div><b>Тренер</b><small>евиденција</small></div></div>
-      <nav class="nav" aria-label="Главна навигација">${NAV.map(([k, label, ico]) => `<a href="#/${k}" data-nav="${k}">${ico}<span>${label}</span></a>`).join('')}</nav>
+      <nav class="nav" aria-label="Главна навигација">${NAV_GROUPS.map(([g, items]) => `<div class="nav-sec">${g}</div>${items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}" title="${label}">${i}<span>${label}</span></a>`).join('')}`).join('')}</nav>
       <div class="side-foot"><div>Резервна копија:<br><b id="lastbk" style="color:var(--side-fg)">…</b></div>
         <button id="theme">Тема: аутоматски</button><div>Ради без интернета. Подаци остају на овом уређају.</div></div>
     </aside>
@@ -81,7 +106,8 @@ async function route() {
   await flushSaves();
   const parts = (location.hash.replace(/^#\/?/, '') || 'klijenti').split('/').map(decodeURIComponent);
   const [view, ...params] = parts;
-  const [fn, nav] = ROUTES[view] || ROUTES.klijenti;
+  const [fn, navKey] = ROUTES[view] || ROUTES.klijenti;
+  const nav = view === 'ishrana' && params[0] === 'posno-fit' ? 'ishrana/posno-fit' : navKey;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === nav));
   const main = document.getElementById('main');
   // сваки приказ добија нови контејнер: закашњело освјежавање претходне странице

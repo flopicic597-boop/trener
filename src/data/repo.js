@@ -47,6 +47,9 @@ export function createRepo(db) {
         if (missing.length) await db.exercises.bulkAdd(missing.map((e) => ({ ...e })));
         if (!(await db.options.get('settings'))) await db.options.add({ ...DEFAULT_OPTIONS, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z', deleted: 0 });
       });
+      // шаблони додати из ранијег издања библиотеке носили су име аутора у напомени — уклонити га
+      const SRC = ' Извор: SIMPLE LIFESTYLE PROGRAM — проф. Марко Вукотић.';
+      for (const p of await db.programs.toArray()) if (p.note && p.note.includes(SRC)) await put('programs', { ...p, note: p.note.split(SRC).join('') });
     },
 
     /* ---------------- опције (изборне вриједности) ---------------- */

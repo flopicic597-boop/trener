@@ -422,3 +422,16 @@ details.muscle[open]>summary{border-bottom:1px solid var(--line)}
   .report .paper h2{break-after:avoid}
   .report .paper details{display:block}
 }
+
+/* ---------- мени по цјелинама ---------- */
+.side{overflow-y:auto}
+.nav-sec{font-family:var(--f-display);font-style:italic;font-weight:700;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--side-muted);opacity:.75;padding:12px 12px 4px}
+.nav-sec:first-child{padding-top:0}
+.nav a{min-height:40px}
+@media (max-width:1023px){.nav-sec{display:none}.side{overflow-y:hidden}}
+
+/* ---------- коса слова (italic): наслови, мени, картице и дугмад ---------- */
+h1,h2,h3,.brand b,.eyebrow,.tabs a,.seg button,.qchip,.btn.primary,.nav a span,.phead h1{font-style:italic}
+.nav a span,.seg button,.qchip{font-family:var(--f-display);letter-spacing:.02em}
+h1{padding-right:.12em}
+@media print{.paper h1,.paper h2,.paper h3{font-style:italic}}

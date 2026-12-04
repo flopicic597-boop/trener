@@ -41,6 +41,7 @@ export const LOGO = '<img class="logo" src="ikona-lf-192.png" width="40" height=
 const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICO_BOOK = ico('<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>');
 const ICO_LEAF = ico('<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 15"/><path d="M5 19 13 11"/>');
+const ICO_MORE = ico('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>');
 const ICO_CALC = ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>');
 
 /** Главни мени, сложен по цјелинама: клијенти → тренинг → исхрана → подаци */
@@ -88,6 +89,15 @@ const ROUTES = {
   'posno-kalkulator': [posnofit.renderCalc, 'posno-kalkulator'],
 };
 
+/** Доња трака на телефону (iPhone): четири најчешћа дијела + „Још“ са цијелим менијем */
+const TABBAR = [
+  ['klijenti', 'Клијенти', ICONS.users, ['klijenti']],
+  ['raspored', 'Распоред', ICONS.cal, ['raspored']],
+  ['programi', 'Тренинг', ICONS.dumbbell, ['programi', 'gotovi-programi', 'biblioteka', 'atlas']],
+  ['ishrana', 'Исхрана', ICONS.food, ['ishrana', 'ishrana/posno-fit', 'posno-kalkulator']],
+];
+const tabFor = (nav) => (TABBAR.find((t) => t[3].includes(nav)) || ['more'])[0];
+
 function shell() {
   document.getElementById('app').innerHTML = `<div class="app">
     <aside class="side">
@@ -98,6 +108,13 @@ function shell() {
         <button id="theme">Тема: аутоматски</button><div>Ради без интернета. Подаци остају на овом уређају.</div></div>
     </aside>
     <main class="main" id="main" tabindex="-1"></main></div>
+    <nav class="tabbar" aria-label="Мени на телефону">${TABBAR.map(([k, label, i]) => `<a href="#/${k}" data-tab="${k}">${i}<span>${label}</span></a>`).join('')}
+      <button type="button" data-tab="more" id="moreBtn" aria-haspopup="dialog">${ICO_MORE}<span>Још</span></button></nav>
+    <div class="sheet-bg" id="more" hidden><div class="sheet" role="dialog" aria-label="Цијели мени">
+      <div class="sheet-grip"></div>
+      ${NAV_GROUPS.map(([g, items]) => `<div class="sheet-sec">${g}</div><div class="sheet-grid">${items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}">${i}<span>${label}</span></a>`).join('')}</div>`).join('')}
+      <div class="sheet-foot"><span>Резервна копија: <b id="lastbk2">…</b></span><button type="button" id="theme2" class="btn">Промијени тему</button></div>
+    </div></div>
     <div id="syncbar" class="syncbar" hidden></div>
     <div id="savebar" class="savebar" role="status" aria-live="polite"><span class="dot"></span><span class="txt">Сви подаци су сачувани</span></div>
     <div id="update" class="banner warn" hidden style="position:fixed;left:12px;right:12px;bottom:64px;z-index:45;max-width:640px;margin:auto"></div>`;
@@ -110,6 +127,9 @@ async function route() {
   const [fn, navKey] = ROUTES[view] || ROUTES.klijenti;
   const nav = view === 'ishrana' && params[0] === 'posno-fit' ? 'ishrana/posno-fit' : navKey;
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === nav));
+  const tab = tabFor(nav);
+  document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
+  closeMore();
   const main = document.getElementById('main');
   // сваки приказ добија нови контејнер: закашњело освјежавање претходне странице
   // (нпр. послије чувања) уписује у одвојени елемент и не може да прекрије нову страницу
@@ -124,7 +144,18 @@ async function route() {
 }
 
 async function refreshBackupInfo() {
-  const el = document.getElementById('lastbk'); if (el) el.textContent = await lastBackupText();
+  const t = await lastBackupText();
+  for (const id of ['lastbk', 'lastbk2']) { const el = document.getElementById(id); if (el) el.textContent = t; }
+}
+
+/* „Још“ на телефону: лист са цијелим менијем који излази одоздо */
+function closeMore() { const m = document.getElementById('more'); if (m) m.hidden = true; }
+function setupMore() {
+  const m = document.getElementById('more');
+  document.getElementById('moreBtn').onclick = () => { m.hidden = !m.hidden; if (!m.hidden) refreshBackupInfo(); };
+  m.onclick = (e) => { if (e.target === m || e.target.closest('a')) closeMore(); };
+  document.getElementById('theme2').onclick = () => document.getElementById('theme').click();
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMore(); });
 }
 
 function theme() {
@@ -181,6 +212,7 @@ document.addEventListener('backup-done', refreshBackupInfo);
 (async function start() {
   shell();
   theme();
+  setupMore();
   try {
     await repo.init();
   } catch (e) {

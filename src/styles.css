@@ -441,3 +441,97 @@ h1{padding-right:.12em}
 @media (max-width:1023px){.brand .logo{width:34px;height:34px;border-radius:9px}}
 .brand b{background:linear-gradient(120deg,#fde68a,#d4a017 55%,#a37b14);-webkit-background-clip:text;background-clip:text;color:transparent}
 .brand small{color:#b8954a}
+
+/* ================================================================== */
+/* Телефон (iPhone и сл., ширина до 640 px): заглавље горе, мени доле   */
+/* ================================================================== */
+.tabbar,.sheet-bg{display:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:640px){
+  :root{--tab-h:62px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+  body{background-attachment:scroll}
+  /* заглавље: само лого и назив, испод статусне траке */
+  .side{position:sticky;top:0;z-index:30;flex-direction:row;align-items:center;justify-content:center;gap:10px;padding:calc(8px + var(--safe-t)) 14px 8px;overflow:visible;height:auto}
+  .side .nav,.side .side-foot{display:none}
+  .brand{padding:0}
+  .brand b{display:block;font-size:18px}
+  .brand small{display:block;font-size:10px}
+  .brand .logo{width:32px;height:32px;border-radius:8px}
+  .main{padding:14px 12px calc(var(--tab-h) + var(--safe-b) + 28px)}
+  .wrap{gap:14px}
+
+  /* доња трака */
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:42;padding:4px 6px calc(4px + var(--safe-b));background:color-mix(in srgb,var(--surface-solid) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line-2)}
+  .tabbar a,.tabbar button{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:var(--tab-h);border-radius:12px;color:var(--muted);font-family:var(--f-display);font-style:italic;font-weight:600;font-size:11px;letter-spacing:.02em;-webkit-tap-highlight-color:transparent}
+  .tabbar .ico{width:24px;height:24px}
+  .tabbar .on{color:#d4a017}
+  .tabbar .on .ico{filter:drop-shadow(0 0 6px rgba(212,160,23,.55))}
+  .tabbar a:active,.tabbar button:active{background:var(--surface-2)}
+
+  /* „Још“: лист одоздо са цијелим менијем */
+  .sheet-bg{display:flex;position:fixed;inset:0;z-index:41;background:rgba(3,6,14,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);align-items:flex-end}
+  .sheet-bg[hidden]{display:none}
+  .sheet{width:100%;max-height:78dvh;overflow:auto;background:var(--surface-solid);border-top:1px solid var(--line-2);border-radius:22px 22px 0 0;padding:8px 14px calc(var(--tab-h) + var(--safe-b) + 18px);box-shadow:0 -20px 50px rgba(0,0,0,.4);animation:sheetUp .22s ease-out}
+  @keyframes sheetUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+  .sheet-grip{width:40px;height:5px;border-radius:3px;background:var(--line-2);margin:4px auto 8px}
+  .sheet-sec{font-family:var(--f-display);font-style:italic;font-weight:700;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#b8954a;margin:12px 4px 6px}
+  .sheet-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .sheet-grid a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;padding:8px 4px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);color:var(--fg);text-decoration:none;font-size:12.5px;font-weight:600;text-align:center;line-height:1.2}
+  .sheet-grid a .ico{width:24px;height:24px;color:var(--accent)}
+  .sheet-grid a.on{border-color:#d4a017;box-shadow:0 0 0 1px rgba(212,160,23,.4)}
+  .sheet-grid a.on .ico{color:#d4a017}
+  .sheet-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;font-size:13px;color:var(--muted)}
+
+  /* плутајуће траке изнад доњег менија */
+  .savebar{right:10px;bottom:calc(var(--tab-h) + var(--safe-b) + 14px);padding:4px 10px;font-size:12px}
+  .syncbar{left:10px;bottom:calc(var(--tab-h) + var(--safe-b) + 14px)}
+  .toast{bottom:calc(var(--tab-h) + var(--safe-b) + 56px)}
+  #update{bottom:calc(var(--tab-h) + var(--safe-b) + 54px)!important}
+
+  /* наслови и картице */
+  h1{font-size:27px}
+  h2{font-size:18px}
+  h3{font-size:15.5px}
+  .phead{align-items:center}
+  .phead .btn.big{min-height:44px;padding:0 14px;font-size:14px}
+  .pad{padding:14px}
+  .card{border-radius:16px}
+  .banner{padding:10px 12px;gap:8px}
+  .toolbar .grow{flex-basis:100%}
+  .tbl td,.tbl th{padding:8px 9px}
+  .tbl{font-size:14.5px}
+  .tabs{scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs a{padding:0 12px;font-size:14.5px}
+  .seg{max-width:100%}
+  .seg button{padding:0 12px;font-size:14px;min-height:40px}
+  .chips{gap:6px}
+  .qchip{min-height:36px;font-size:13.5px}
+
+  /* листа клијената: додатни подаци прелазе у други ред */
+  .litem{flex-wrap:wrap;padding:12px 14px;row-gap:6px}
+  .litem>.small.muted:last-child{flex-basis:100%;text-align:left!important;padding-left:54px;line-height:1.7}
+  .litem>.small.muted:last-child br{display:none}
+  .litem>.small.muted:last-child .chip{margin-right:4px}
+
+  /* прозори (модали) као лист одоздо */
+  .modal-bg{align-items:flex-end;padding:0}
+  .modal{width:100%;max-height:92dvh;border-radius:20px 20px 0 0;border-bottom:0}
+  .modal .mf{padding-bottom:calc(12px + var(--safe-b))}
+  .modal .mf .btn{flex:1}
+}
+@media (max-width:640px){
+  /* унос серија на телефону: понављања и кг крупно у првом реду, темпо и пауза испод, па напомена и дугмад */
+  .setgrid{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 52px;grid-template-areas:"no a b ok" ". d e ." ". c c c" ". f f f";gap:6px 8px;padding:12px 10px 12px 6px}
+  .setgrid .no{font-size:20px;align-self:start;padding-top:18px}
+  .setgrid .c-c{grid-area:d} .setgrid .c-d{grid-area:e} .setgrid .c-note{grid-area:c}
+  .setgrid .c-ok{align-self:start}
+  .setgrid .c-a .inp,.setgrid .c-b .inp{font-size:19px;font-weight:700;min-height:50px}
+  .setgrid .setacts{grid-area:f;justify-content:flex-end;flex-wrap:wrap}
+  .setgrid .setacts .btn{min-height:38px;padding:0 12px;font-size:13.5px}
+  .mlbl{font-size:10px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+  .chk{width:50px;height:50px}
+  .presets{padding:8px 10px;gap:5px}
+  .exfoot{padding:10px}
+}
+@media (max-width:640px){label.row{flex-wrap:nowrap}}

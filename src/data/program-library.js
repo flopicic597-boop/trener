@@ -18,6 +18,7 @@ export const LIB_CATEGORIES = [
   ['hashi-m', 'Хашимото — мушкарци'],
   ['split', 'Сплит системи'],
   ['sl-m', 'Upper & Lower — мушкарци'],
+  ['sl-m3', 'Upper & Lower — мушкарци 3× седмично'],
   ['sl-f', 'Upper & Lower — жене'],
 ];
 

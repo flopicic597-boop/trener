@@ -1,6 +1,8 @@
 // Прави PNG иконе апликације из scripts/ikona.svg: npm run icons
 // Црта их Microsoft Edge без прозора (headless), јер икона користи системски фонт Segoe Script
 // (писана слова ЛФ). Ради на Windows-у.
+// Кад се икона промијени, промијенити и назив фајлова (овдје, у index.html и vite.config.js):
+// Edge и Android памте икону инсталиране апликације по адреси фајла.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdtempSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,7 +19,7 @@ try {
     const html = join(tmp, `i${size}.html`), out = join(tmp, `i${size}.png`);
     writeFileSync(html, `<html><body style="margin:0;background:#050505"><img src="${svgUrl}" width="${size}" height="${size}" style="display:block"></body></html>`);
     execFileSync(edge, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files', `--window-size=${size},${size}`, '--virtual-time-budget=2000', `--screenshot=${out}`, pathToFileURL(html).href], { stdio: 'ignore' });
-    copyFileSync(out, join(root, 'public', `icon-${size}.png`));
-    console.log(`public/icon-${size}.png`);
+    copyFileSync(out, join(root, 'public', `ikona-lf-${size}.png`));
+    console.log(`public/ikona-lf-${size}.png`);
   }
 } finally { rmSync(tmp, { recursive: true, force: true }); }

@@ -34,8 +34,9 @@ import * as posnofit from './ui/views/posnofit.js';
 import { esc } from './lib/util.js';
 import * as cloud from './sync/auto.js';
 
-/** Лого: хексагон и тег, у истом стилу као икона апликације */
-export const LOGO = '<svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--p1)"/><stop offset="1" style="stop-color:var(--p2)"/></linearGradient></defs><path d="M24 3.5 41.8 13.75v20.5L24 44.5 6.2 34.25v-20.5Z" fill="none" stroke="url(#lg)" stroke-width="2.6" stroke-linejoin="round"/><path d="M11 24h26" stroke="url(#lg)" stroke-width="1.8" stroke-linecap="round"/><path d="M18.5 16v16M29.5 16v16" stroke="url(#lg)" stroke-width="4.6" stroke-linecap="round"/><path d="M14 20v8M34 20v8" stroke="url(#lg)" stroke-width="3" stroke-linecap="round"/></svg>';
+/** Лого: иста слика као икона апликације (иницијали ЛФ, црна и златна) — слика, а не текст,
+ *  јер писаног фонта нема на iPhone-у и Android-у */
+export const LOGO = '<img class="logo" src="ikona-lf-192.png" width="40" height="40" alt="" aria-hidden="true">';
 
 const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICO_BOOK = ico('<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>');

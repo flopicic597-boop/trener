@@ -435,3 +435,7 @@ h1,h2,h3,.brand b,.eyebrow,.tabs a,.seg button,.qchip,.btn.primary,.nav a span,.
 .nav a span,.seg button,.qchip{font-family:var(--f-display);letter-spacing:.02em}
 h1{padding-right:.12em}
 @media print{.paper h1,.paper h2,.paper h3{font-style:italic}}
+
+/* ---------- лого ЛФ ---------- */
+.brand .logo{width:40px;height:40px;border-radius:10px;flex:none;box-shadow:0 0 0 1px rgba(212,160,23,.35),0 0 14px rgba(212,160,23,.25)}
+@media (max-width:1023px){.brand .logo{width:34px;height:34px;border-radius:9px}}

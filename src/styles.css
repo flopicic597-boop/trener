@@ -535,3 +535,54 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .exfoot{padding:10px}
 }
 @media (max-width:640px){label.row{flex-wrap:nowrap}}
+
+/* ================================================================== */
+/* Таблет (641–1023 px): исти распоред као на телефону — лого горе,     */
+/* доња трака са главним дијеловима и „Још“; садржај шири и прегледнији */
+/* ================================================================== */
+@media (min-width:641px) and (max-width:1023px){
+  :root{--tab-h:66px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)}
+  .side{position:sticky;top:0;z-index:30;flex-direction:row;align-items:center;justify-content:center;gap:12px;padding:calc(10px + var(--safe-t)) 20px 10px;overflow:visible;height:auto}
+  .side .nav,.side .side-foot{display:none}
+  .brand{padding:0}
+  .brand b{display:block;font-size:20px}
+  .brand small{display:block;font-size:11px}
+  .brand .logo{width:38px;height:38px;border-radius:10px}
+  .main{padding:20px 24px calc(var(--tab-h) + var(--safe-b) + 32px)}
+
+  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:42;padding:5px max(24px,calc((100vw - 760px) / 2)) calc(5px + var(--safe-b));background:color-mix(in srgb,var(--surface-solid) 82%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-top:1px solid var(--line-2)}
+  .tabbar a,.tabbar button{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tab-h);border-radius:14px;color:var(--muted);font-family:var(--f-display);font-style:italic;font-weight:600;font-size:14px;letter-spacing:.02em;-webkit-tap-highlight-color:transparent}
+  .tabbar .ico{width:24px;height:24px}
+  .tabbar .on{color:#d4a017;background:rgba(212,160,23,.08)}
+  .tabbar .on .ico{filter:drop-shadow(0 0 6px rgba(212,160,23,.55))}
+  .tabbar a:active,.tabbar button:active{background:var(--surface-2)}
+
+  .sheet-bg{display:flex;position:fixed;inset:0;z-index:41;background:rgba(3,6,14,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);align-items:flex-end;justify-content:center}
+  .sheet-bg[hidden]{display:none}
+  .sheet{width:min(760px,100%);max-height:80dvh;overflow:auto;background:var(--surface-solid);border:1px solid var(--line-2);border-bottom:0;border-radius:24px 24px 0 0;padding:10px 22px calc(var(--tab-h) + var(--safe-b) + 22px);box-shadow:0 -20px 50px rgba(0,0,0,.4);animation:sheetUp .22s ease-out}
+  .sheet-grip{width:44px;height:5px;border-radius:3px;background:var(--line-2);margin:4px auto 10px}
+  .sheet-sec{font-family:var(--f-display);font-style:italic;font-weight:700;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#b8954a;margin:14px 4px 8px}
+  .sheet-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .sheet-grid a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;padding:10px 6px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line);color:var(--fg);text-decoration:none;font-size:13.5px;font-weight:600;text-align:center;line-height:1.2}
+  .sheet-grid a .ico{width:26px;height:26px;color:var(--accent)}
+  .sheet-grid a.on{border-color:#d4a017;box-shadow:0 0 0 1px rgba(212,160,23,.4)}
+  .sheet-grid a.on .ico{color:#d4a017}
+  .sheet-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:18px;font-size:14px;color:var(--muted)}
+
+  .savebar{bottom:calc(var(--tab-h) + var(--safe-b) + 16px)}
+  .syncbar{bottom:calc(var(--tab-h) + var(--safe-b) + 16px)}
+  .toast{bottom:calc(var(--tab-h) + var(--safe-b) + 60px)}
+  #update{bottom:calc(var(--tab-h) + var(--safe-b) + 60px)!important}
+  .card{border-radius:18px}
+  .tabs{scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+}
+
+/* ---------- рачунар: активна ставка менија у златној, уз лого ЛФ ---------- */
+@media (min-width:1024px){
+  .nav a.on{background:linear-gradient(90deg,rgba(212,160,23,.16),rgba(212,160,23,.03));color:#fde68a;box-shadow:inset 3px 0 0 #d4a017}
+  .nav a.on .ico{color:#d4a017;filter:drop-shadow(0 0 6px rgba(212,160,23,.6))}
+  .nav-sec{color:#b8954a;opacity:.9}
+  .side{border-right-color:rgba(212,160,23,.14)}
+}
+@media (max-width:1023px){.app{grid-template-rows:auto 1fr;align-items:start}}

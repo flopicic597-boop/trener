@@ -278,7 +278,12 @@ export function monthNarrative(R, monthName) {
   if (bs.length) out.push(`Мјерења: ${bs.join(', ')}.`);
   const up = R.groups.filter((g) => g.monthPct !== null && g.monthPct > 0.5).sort((a, b) => b.monthPct - a.monthPct);
   const withData = R.groups.filter((g) => g.monthPct !== null);
-  if (up.length) out.push(`Снага је порасла у ${up.length === withData.length && up.length > 1 ? 'свим мишићним групама' : up.length === 1 ? 'једној мишићној групи' : up.length + ' ' + pl(up.length, 'мишићној групи', 'мишићне групе', 'мишићних група')} — највише: ${up[0].name} (+${n(up[0].monthPct, 0)} %).`);
+  if (withData.length) {
+    const all = up.length === withData.length;
+    const head = !up.length ? 'Снага је у овом мјесецу задржана на претходном нивоу' : all && up.length > 1 ? 'Снага је порасла у свим мишићним партијама' : `Снага је порасла у ${up.length} од ${withData.length} ${pl(withData.length, 'мишићне партије', 'мишићне партије', 'мишићних партија')}`;
+    const list = [...withData].sort((a, b) => b.monthPct - a.monthPct).map((g) => `${g.name} ${g.monthPct > 0.5 ? '+' + n(g.monthPct, 0) + ' %' : g.monthPct < -0.5 ? '−' + n(g.monthPct, 0) + ' %' : 'без промјене'}`);
+    out.push(`${head}. Напредак по партијама овог мјесеца: ${list.join(', ')}.`);
+  }
   if (R.prs) out.push(`${pl(R.prs, 'Оборен је', 'Оборена су', 'Оборено је')} ${R.prs} ${pl(R.prs, 'лични рекорд', 'лична рекорда', 'личних рекорда')}.`);
   return out;
 }

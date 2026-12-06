@@ -2,7 +2,7 @@
 // Документ (.doc) има сопствени изглед за папир (бијела страна, А4), независно од теме апликације.
 // „Сачувај као PDF“ користи штампање прегледача.
 import { repo, fullName } from '../core.js';
-import { esc, today, fmtDate, fmtDateShort, fmtNum, MONTHS, MONTHS_CAP, addMonths } from '../../lib/util.js';
+import { esc, today, fmtDate, fmtNum, MONTHS, MONTHS_CAP, addMonths } from '../../lib/util.js';
 import { monthReport, prevMonth, mainKey, monthNarrative } from '../../domain/dossier.js';
 import { paramSeries, PARAM } from '../../domain/findings.js';
 import { lineChart, barChart } from '../../charts/charts.js';
@@ -94,8 +94,7 @@ export async function render(main, [clientId, month]) {
 
       <section class="doc-sec doc-two">
         <div><h2>Тренинзи</h2>
-          <figure><figcaption>Одржани тренинзи по мјесецима</figcaption>${barChart(R.history.map((h) => ({ label: MONTHS[Number(h.ym.slice(5)) - 1].slice(0, 3), value: h.done, cls: h.ym === m ? '' : 'prev' })), { height: 150, label: 'Тренинзи по мјесецима' })}</figure>
-          ${R.sessions.length ? `<ul class="doc-dates">${R.sessions.map((s) => `<li><b>${fmtDateShort(s.date)}</b> ${esc(s.name.replace(/\s*\(пробни\)/, ''))}</li>`).join('')}</ul>` : ''}</div>
+          <figure><figcaption>Одржани тренинзи по мјесецима</figcaption>${barChart(R.history.map((h) => ({ label: MONTHS[Number(h.ym.slice(5)) - 1].slice(0, 3), value: h.done, cls: h.ym === m ? '' : 'prev' })), { height: 150, label: 'Тренинзи по мјесецима' })}</figure></div>
         <div><h2>Самопроцјена</h2>
           ${self.length || R.avg.sleep !== null ? `<table class="dt"><tbody>${self.map(([k, l, h]) => `<tr><td>${l}<div class="doc-note">${h}</div></td><td class="n"><b>${fmtNum(R.avg[k], 1)}</b> / 5</td></tr>`).join('')}${R.avg.sleep !== null ? `<tr><td>Сан<div class="doc-note">просјечно по ноћи</div></td><td class="n"><b>${fmtNum(R.avg.sleep, 1)}</b> h</td></tr>` : ''}</tbody></table>` : '<p class="doc-note">Нема унесених оцјена.</p>'}
           <table class="dt"><tbody><tr><td>Урађених серија</td><td class="n"><b>${R.setsDone || '—'}</b></td></tr>${R.minutes ? `<tr><td>Вријеме тренинга</td><td class="n"><b>${fmtNum(R.minutes / 60, 1)}</b> h</td></tr>` : ''}<tr><td>Пропуштено</td><td class="n"><b>${R.missed + R.skipped}</b></td></tr></tbody></table></div>

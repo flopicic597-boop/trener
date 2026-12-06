@@ -5,7 +5,7 @@ import { STATUS, STATUS_ORDER, MOOD_LABEL, TEMPO_HELP, fmtTempo, normalizeTempo,
 import { TYPE_SHORT } from '../../data/exercises-seed.js';
 import { pickExercise, scheduleDialog } from '../dialogs.js';
 import { activeInjuries, injuryWarnings } from './health.js';
-import { e1rm, sessionLoad } from '../../domain/assessment.js';
+import { e1rm, sessionLoad, exerciseBests, suggestKg } from '../../domain/assessment.js';
 
 let ctx = null; // {session, client, exMap, opts, full}
 
@@ -156,8 +156,37 @@ function prevText(ex, prev) {
 }
 
 const val = (v, f = fmtNum) => (v === null || v === undefined ? '' : f(v));
+const has = (v) => v !== null && v !== undefined;
 
-function setRow(ex, se, st, i) {
+/** Максимуми клијента за вјежбу (из ранијих завршених тренинга) — ред испод назива вјежбе */
+export function bestText(ex, b) {
+  if (!b) return '';
+  const parts = [];
+  if (ex.type === 'time') { if (b.dur) parts.push(`најдуже <b>${fmtNum(b.dur.sec)} с</b> (${fmtDate(b.dur.date)})`); }
+  else {
+    if (b.top) parts.push(`највише <b>${fmtNum(b.top.kg)} кг × ${b.top.reps}</b> (${fmtDate(b.top.date)})`);
+    if (b.e1 && ex.type === 'load') parts.push(`процијењени 1RM <b>${fmtNum(b.e1.value, 1)} кг</b>`);
+    if (b.reps && (ex.type === 'bw' || !b.top)) parts.push(`највише понављања <b>${b.reps.reps}${b.reps.kg ? ' (+' + fmtNum(b.reps.kg) + ' кг)' : ''}</b> (${fmtDate(b.reps.date)})`);
+  }
+  return parts.length ? `<div class="prev best">🏆 Максимум: ${parts.join(' · ')}<div class="small">Сиве вриједности у празним пољима = максимум клијента${ex.type === 'load' && b.e1 ? '; испод поља кг је приједлог за планирана понављања' : ''}.</div></div>` : '';
+}
+
+/** Позадинске (сиве) вриједности празних поља: максимум клијента, а без историје — план */
+function ghost(ex, st, b) {
+  const g = { a: null, kg: null, sug: null };
+  if (ex.type === 'time') g.a = b?.dur ? b.dur.sec : st.planDurationSec;
+  else if (ex.type === 'bw') { g.a = b?.reps ? b.reps.reps : st.planReps; g.kg = b?.reps?.kg ? b.reps.kg : st.planWeightKg; }
+  else {
+    g.a = b?.top ? b.top.reps : st.planReps;
+    g.kg = b?.top ? b.top.kg : st.planWeightKg;
+    const r = has(st.reps) ? st.reps : st.planReps;
+    if (b?.e1 && r > 0) g.sug = { reps: r, kg: suggestKg(b.e1.value, r) };
+  }
+  return g;
+}
+
+function setRow(ex, se, st, i, b = null) {
+  const g = ghost(ex, st, b);
   const isTime = ex.type === 'time';
   const a = isTime
     ? { f: 'durationSec', v: val(st.durationSec), plan: st.planDurationSec, ph: 'с', lbl: 'Трајање (с)', mode: 'decimal' }
@@ -165,10 +194,10 @@ function setRow(ex, se, st, i) {
   const kgLbl = ex.type === 'load' ? 'Оптерећење (кг)' : 'Додатно кг';
   return `<div class="setgrid ${st.done ? 'done' : ''}" data-set="${st.id}">
     <div class="no" aria-label="Серија ${i + 1}">${i + 1}</div>
-    <div class="c-a"><span class="mlbl">${a.lbl}</span><input class="inp num" data-f="${a.f}" inputmode="${a.mode}" value="${esc(a.v)}" placeholder="${a.plan !== null && a.plan !== undefined ? fmtNum(a.plan) : a.ph}" aria-label="${a.lbl}, серија ${i + 1}">
+    <div class="c-a"><span class="mlbl">${a.lbl}</span><input class="inp num" data-f="${a.f}" inputmode="${a.mode}" value="${esc(a.v)}" placeholder="${has(g.a) ? fmtNum(g.a) : a.ph}" aria-label="${a.lbl}, серија ${i + 1}">
       ${a.plan !== null && a.plan !== undefined ? `<div class="plan">план ${fmtNum(a.plan)}</div>` : ''}</div>
-    <div class="c-b"><span class="mlbl">${kgLbl}</span><input class="inp num" data-f="weightKg" inputmode="decimal" value="${esc(val(st.weightKg))}" placeholder="${st.planWeightKg !== null && st.planWeightKg !== undefined ? fmtNum(st.planWeightKg) : ex.type === 'load' ? 'кг' : '—'}" aria-label="${kgLbl}, серија ${i + 1}">
-      ${st.planWeightKg !== null && st.planWeightKg !== undefined ? `<div class="plan">план ${fmtNum(st.planWeightKg)}</div>` : ''}</div>
+    <div class="c-b"><span class="mlbl">${kgLbl}</span><input class="inp num" data-f="weightKg" inputmode="decimal" value="${esc(val(st.weightKg))}" placeholder="${has(g.kg) ? fmtNum(g.kg) : ex.type === 'load' ? 'кг' : '—'}" aria-label="${kgLbl}, серија ${i + 1}">
+      ${st.planWeightKg !== null && st.planWeightKg !== undefined ? `<div class="plan">план ${fmtNum(st.planWeightKg)}</div>` : ''}${g.sug && g.sug.kg ? `<div class="plan sug" title="Из процијењеног 1RM клијента">за ${g.sug.reps} пон. ≈ ${fmtNum(g.sug.kg)}</div>` : ''}</div>
     <div class="c-c"><span class="mlbl">Темпо</span><input class="inp num" data-f="tempo" value="${esc(fmtTempo(st.tempo))}" placeholder="3–1–1–0" aria-label="Темпо, серија ${i + 1}"></div>
     <div class="c-d"><span class="mlbl">Пауза (с)</span><input class="inp num" data-f="restSec" inputmode="numeric" value="${esc(val(st.restSec))}" placeholder="сек." aria-label="Пауза, серија ${i + 1}"></div>
     <div class="c-ok"><span class="mlbl">Готово</span><button class="chk ${st.done ? 'on' : ''}" data-done aria-pressed="${!!st.done}" aria-label="Завршено, серија ${i + 1}">✓</button></div>
@@ -185,7 +214,8 @@ async function drawExercises() {
   ctx.full = full;
   const root = ctx.main.querySelector('#exlist');
   if (!full.exercises.length) { root.innerHTML = '<p class="empty card">Тренинг још нема вјежби. Додајте вјежбу дугметом испод.</p>'; return; }
-  const prevs = await Promise.all(full.exercises.map((e) => repo.previousResult(ctx.session.clientId, e.exerciseId, ctx.session)));
+  const [prevs, allSets, allSess] = await Promise.all([Promise.all(full.exercises.map((e) => repo.previousResult(ctx.session.clientId, e.exerciseId, ctx.session))), repo.listSets({ clientId: ctx.session.clientId }), repo.listSessions({ clientId: ctx.session.clientId })]);
+  const bests = exerciseBests(allSets, new Map(allSess.map((x) => [x.id, x])), { excludeSessionId: ctx.session.id });
   const { opts } = ctx;
   root.innerHTML = full.exercises.map((se, idx) => {
     const ex = ctx.exMap.get(se.exerciseId) || { name: 'Непозната вјежба', type: 'load', category: '' };
@@ -193,12 +223,12 @@ async function drawExercises() {
     return `<section class="card exc" style="${katStyle(ex.category)}" id="se-${se.id}" data-se="${se.id}">
       <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3><span class="kat" style="${katStyle(ex.category)}">${esc(ex.category)}</span><span class="chip muted">${TYPE_SHORT[ex.type]}</span><span class="chip ${doneN === se.sets.length && doneN ? 'ok' : 'muted'}">${doneN}/${se.sets.length}</span>${injuryWarnings(ctx.client, ex).length ? `<span class="chip bad" title="${esc(injuryWarnings(ctx.client, ex).join('; '))}">⚠ повреда: ${esc(injuryWarnings(ctx.client, ex)[0])}</span>` : ''}
         <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Помјери горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === full.exercises.length - 1 ? 'disabled' : ''} aria-label="Помјери доле">↓</button><button class="btn icon sm danger" data-rmex aria-label="Уклони вјежбу">✕</button></div></div>
-      <div class="prev">${prevText(ex, prevs[idx])}</div>
+      <div class="prev">${prevText(ex, prevs[idx])}</div>${bestText(ex, bests.get(se.exerciseId))}
       <div class="presets"><span class="lbl">Темпо за све:</span>${opts.tempoPresets.map((t) => `<button class="qchip" data-alltempo="${esc(t)}">${esc(fmtTempo(t))}</button>`).join('')}</div>
       <div class="presets"><span class="lbl">Пауза за све:</span>${opts.restPresets.map((r) => `<button class="qchip" data-allrest="${r}">${r} с</button>`).join('')}
         ${ex.type === 'time' ? `<span class="lbl" style="margin-left:10px">Трајање за све:</span>${opts.durationPresets.map((d) => `<button class="qchip" data-alldur="${d}">${d >= 60 ? fmtNum(d / 60) + ' мин' : d + ' с'}</button>`).join('')}` : ''}</div>
       <div class="setgrid head"><div>Сер.</div><div>${ex.type === 'time' ? 'Трајање (с)' : 'Понављања'}</div><div>${ex.type === 'load' ? 'Оптерећење (кг)' : 'Додатно кг'}</div><div>Темпо</div><div>Пауза (с)</div><div>Готово</div><div>Напомена</div><div></div></div>
-      ${se.sets.map((st, i) => setRow(ex, se, st, i)).join('')}
+      ${se.sets.map((st, i) => setRow(ex, se, st, i, bests.get(se.exerciseId))).join('')}
       <div class="exfoot"><button class="btn" data-addset>+ Серија</button>${se.sets.length ? '<button class="btn" data-copylast>+ Копија посљедње</button>' : ''}
         <input class="inp" data-senote style="flex:1 1 200px;width:auto" placeholder="Напомена уз вјежбу" value="${esc(se.note || '')}"></div>
     </section>`;

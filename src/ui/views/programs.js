@@ -4,6 +4,8 @@ import { esc, fmtNum, parseNum, parseDuration } from '../../lib/util.js';
 import { fmtTempo, normalizeTempo, validateSet, TEMPO_HELP } from '../../domain/rules.js';
 import { TYPE_SHORT } from '../../data/exercises-seed.js';
 import { pickExercise, scheduleDialog } from '../dialogs.js';
+import { exerciseBests, suggestKg } from '../../domain/assessment.js';
+import { bestText } from './session.js';
 import { PROGRAM_LIBRARY, LIB_CATEGORIES, dayToItems, planNote } from '../../data/program-library.js';
 
 const st = { archived: false };
@@ -44,9 +46,25 @@ function copyDialog(p, clients, done) {
 let P = null; // програм који се уређује
 
 export async function renderEditor(main, [id]) {
+  if (id === 'novi') { const p = await save(() => repo.saveProgram({ name: 'Нови програм', items: [] })); if (p) location.replace('#/program/' + p.id); return; }
   P = await repo.getProgram(id);
   if (!P) { main.innerHTML = '<div class="wrap"><p class="empty card">Програм није пронађен.</p></div>'; return; }
   const [exMap, clients, opts] = await Promise.all([repo.exerciseMap(), repo.listClients(), repo.getOptions()]);
+  // максимуми клијента-власника: сиве вриједности у празним пољима и приједлог кг за унесена понављања
+  let bests = new Map();
+  const loadBests = async () => {
+    if (!P.clientId) { bests = new Map(); return; }
+    const [sets, sess] = await Promise.all([repo.listSets({ clientId: P.clientId }), repo.listSessions({ clientId: P.clientId })]);
+    bests = exerciseBests(sets, new Map(sess.map((x) => [x.id, x])));
+  };
+  await loadBests();
+  const ph = (ex, s, f) => {
+    const b = bests.get(ex.id === undefined ? null : ex.id); if (!b) return '';
+    if (f === 'durationSec') return b.dur ? fmtNum(b.dur.sec) : '';
+    if (f === 'reps') return ex.type === 'bw' ? (b.reps ? String(b.reps.reps) : '') : b.top ? String(b.top.reps) : '';
+    if (ex.type === 'load' && b.e1 && s.reps > 0) return fmtNum(suggestKg(b.e1.value, s.reps));
+    return ex.type === 'load' && b.top ? fmtNum(b.top.kg) : '';
+  };
   const persist = () => queueSave('program-' + P.id, async () => { const r = await repo.saveProgram(P); P.updatedAt = r.updatedAt; P.createdAt = r.createdAt; return r; });
 
   const draw = () => {
@@ -63,15 +81,17 @@ export async function renderEditor(main, [id]) {
       ${P.items.map((it, idx) => {
         const ex = exMap.get(it.exerciseId) || { name: '?', type: 'load', category: '' };
         const isTime = ex.type === 'time';
+        const best = bests.get(it.exerciseId);
         return `<section class="card exc" style="${katStyle(ex.category)}" data-it="${idx}">
           <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3><span class="chip muted">${TYPE_SHORT[ex.type]}</span>
             <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === P.items.length - 1 ? 'disabled' : ''} aria-label="Доле">↓</button><button class="btn icon sm danger" data-rmit aria-label="Уклони">✕</button></div></div>
+          ${best ? bestText(ex, best).replace('<div class="small">', '<div class="small" hidden>') + (ex.type === 'load' && best.e1 ? '<div class="prev small">Празно поље кг = приједлог за унесени број понављања (из процијењеног 1RM клијента).</div>' : '') : ''}
           <div class="presets"><span class="lbl">Темпо за све:</span>${opts.tempoPresets.map((t) => `<button class="qchip" data-allt="${esc(t)}">${esc(fmtTempo(t))}</button>`).join('')}</div>
           <div class="presets"><span class="lbl">Пауза за све:</span>${opts.restPresets.map((r) => `<button class="qchip" data-allr="${r}">${r} с</button>`).join('')}</div>
           <div class="tscroll"><table class="tbl"><thead><tr><th>Сер.</th><th>${isTime ? 'Трајање (с)' : 'Понављања'}</th><th>${ex.type === 'load' ? 'Кг' : 'Додатно кг'}</th><th>Темпо</th><th>Пауза (с)</th><th></th></tr></thead><tbody>
           ${it.sets.map((s, si) => `<tr data-si="${si}"><td class="num">${si + 1}</td>
-            <td><input class="inp num" style="min-width:80px" data-pf="${isTime ? 'durationSec' : 'reps'}" inputmode="decimal" value="${isTime ? (s.durationSec ?? '') : (s.reps ?? '')}"></td>
-            <td><input class="inp num" style="min-width:80px" data-pf="weightKg" inputmode="decimal" value="${s.weightKg === null || s.weightKg === undefined ? '' : fmtNum(s.weightKg)}"></td>
+            <td><input class="inp num" style="min-width:80px" data-pf="${isTime ? 'durationSec' : 'reps'}" inputmode="decimal" value="${isTime ? (s.durationSec ?? '') : (s.reps ?? '')}" placeholder="${ph({ ...ex, id: it.exerciseId }, s, isTime ? 'durationSec' : 'reps')}"></td>
+            <td><input class="inp num" style="min-width:80px" data-pf="weightKg" inputmode="decimal" value="${s.weightKg === null || s.weightKg === undefined ? '' : fmtNum(s.weightKg)}" placeholder="${ph({ ...ex, id: it.exerciseId }, s, 'weightKg')}"></td>
             <td><input class="inp num" style="min-width:96px" data-pf="tempo" value="${esc(fmtTempo(s.tempo))}" placeholder="3–1–1–0"></td>
             <td><input class="inp num" style="min-width:70px" data-pf="restSec" inputmode="numeric" value="${s.restSec ?? ''}"></td>
             <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm" data-dups>Копија</button><button class="btn icon sm danger" data-rms aria-label="Уклони серију">✕</button></div></td></tr>`).join('')}
@@ -85,7 +105,7 @@ export async function renderEditor(main, [id]) {
   const bind = () => {
     main.querySelector('#pn').oninput = (e) => { P.name = e.target.value; if (P.name.trim()) persist(); };
     main.querySelector('#pno').oninput = (e) => { P.note = e.target.value; persist(); };
-    main.querySelector('#pc').onchange = (e) => { P.clientId = e.target.value || null; persist(); };
+    main.querySelector('#pc').onchange = async (e) => { P.clientId = e.target.value || null; persist(); await loadBests(); draw(); };
     main.querySelector('[data-sched]').onclick = async () => { await flushSaves(); scheduleDialog({ clientId: P.clientId, programId: P.id, title: 'Закажи тренинг' }, (s) => { location.hash = `#/trening/${s.id}`; }); };
     main.querySelector('[data-addex]').onclick = () => pickExercise((ex) => {
       exMap.set(ex.id, ex);

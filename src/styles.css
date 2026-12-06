@@ -632,3 +632,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .mealrow [data-f="r"]{grid-column:1/-1;order:-1}
   .lab-savebar .btn{flex:1}
 }
+
+/* максимум клијента при уносу тренинга */
+.prev.best{color:var(--fg);background:var(--accent-soft)}
+.prev.best .small{color:var(--muted);margin-top:2px}
+.setgrid .plan.sug{color:var(--accent);font-weight:700}

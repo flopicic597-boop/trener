@@ -20,6 +20,7 @@ gotovo/
 │  │  ├─ rules.js          статуси, валидација, темпо, подразумијеване опције
 │  │  ├─ membership.js     чланарина: период, статус истека, провјера уплате
 │  │  ├─ bodycomp.js       % масти (обими, RFM, BMI), мишићна маса (Lee), FFMI
+│  │  ├─ dossier.js        картон: групе мјерења, вриједности по мјесецима, снага, мјесечни напредак, увоз мјерења
 │  │  ├─ nutrition.js      збир макронутријената, прилагођавање јеловника, мјере руком
 │  │  ├─ findings.js       налази: каталог параметара, препознавање текста, поређење, напомене
 │  │  └─ stats.js          обим, серије за графиконе, поређење периода, напредак
@@ -37,7 +38,7 @@ gotovo/
 │     ├─ download.js       преузимање и дијељење датотека
 │     ├─ pdftext.js        читање текста из PDF налаза (pdf.js, учитава се по потреби)
 │     └─ views/            странице: clients, client, session, programs,
-│                          overview, progress, library, data, membership, findings
+│                          overview, progress, library, data, membership, findings, dossier (картони)
 └─ tests/                  stats.test.js, data.test.js, membership-findings.test.js
 ```
 

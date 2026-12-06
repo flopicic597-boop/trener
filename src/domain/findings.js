@@ -38,6 +38,13 @@ export const PARAMS = [
   { id: 'visceralna', name: 'Висцерална маст', unit: 'ниво', kind: 'body', dir: 'down', refMax: 9, aliases: ['висцерална маст', 'висцерална масноца', 'visceral fat', 'виф'],
     adviceHigh: 'Висцерална маст повишена: редован аеробни рад умјереног интензитета уз тренинг снаге; исхрана.' },
   { id: 'voda', name: 'Укупна вода у тијелу', unit: '%', kind: 'body', dir: 'none', aliases: ['укупна вода', 'вода у тијелу', 'вода у телу', 'tbw', 'body water'] },
+  // вага за анализу састава тијела (Tanita, InBody, Omron…): поља која исписује уз масу, % масти и мишиће
+  { id: 'vodaKg', name: 'Вода у тијелу (маса)', unit: 'kg', kind: 'body', dir: 'none', aliases: ['tbw kg', 'вода kg'] },
+  { id: 'pmm', name: 'Укупна мишићна маса (PMM)', unit: 'kg', kind: 'body', dir: 'up', aliases: ['pmm', 'пмм', 'predicted muscle mass', 'укупна мисицна маса'] },
+  { id: 'kosti', name: 'Коштана маса', unit: 'kg', kind: 'body', dir: 'none', aliases: ['коштана маса', 'маса костију', 'bone mass'] },
+  { id: 'bmrIzmj', name: 'Базални метаболизам (BMR, вага)', unit: 'kcal', kind: 'body', dir: 'none', aliases: ['bmr', 'бмр', 'базални метаболизам'] },
+  { id: 'metStarost', name: 'Метаболичка старост', unit: 'год.', kind: 'body', dir: 'down', aliases: ['метаболицка старост', 'metabolic age'] },
+  { id: 'impedanca', name: 'Импеданса', unit: 'Ω', kind: 'body', dir: 'none', aliases: ['импеданса', 'impedance'] },
   { id: 'struk', name: 'Обим струка', unit: 'cm', kind: 'body', dir: 'down', aliases: ['обим струка', 'струк', 'waist'],
     adviceWorse: 'Обим струка расте: више аеробног рада и укупне дневне активности; размотрити исхрану.' },
   { id: 'kukovi', name: 'Обим кукова', unit: 'cm', kind: 'body', dir: 'none', aliases: ['обим кукова', 'кукови', 'hip'] },

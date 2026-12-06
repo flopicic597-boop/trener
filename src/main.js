@@ -32,6 +32,7 @@ import * as report from './ui/views/report.js';
 import * as atlas from './ui/views/atlas.js';
 import * as posnofit from './ui/views/posnofit.js';
 import * as lab from './ui/views/lab.js';
+import * as dossier from './ui/views/dossier.js';
 import { loadLab } from './data/lab.js';
 import { esc } from './lib/util.js';
 import * as cloud from './sync/auto.js';
@@ -47,6 +48,7 @@ const ICO_MORE = ico('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r=
 const ICO_LAB = ico('<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/>');
 const ICO_REC = ico('<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>');
 const ICO_PLAN = ico('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>');
+const ICO_FOLDER = ico('<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16.5h5"/>');
 const ICO_CALC = ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>');
 
 /** Два радна простора: ЕВИДЕНЦИЈА (клијенти и рад са њима) и ЛАБ (радионица за садржај) */
@@ -54,6 +56,7 @@ const WORKSPACES = [
   ['ev', 'Евиденција', 'klijenti', [
     ['Клијенти', [
       ['klijenti', 'Клијенти', ICONS.users],
+      ['kartoni', 'Картони клијената', ICO_FOLDER],
       ['raspored', 'Распоред', ICONS.cal],
       ['pregled', 'Преглед по данима', ICONS.list],
       ['napredak', 'Напредак', ICONS.chart],
@@ -88,6 +91,8 @@ const navHtml = (groups, sec = 'nav-sec', wrap = (x) => x) => groups.map(([g, it
 const ROUTES = {
   klijenti: [clients.render, 'klijenti'],
   klijent: [client.render, 'klijenti'],
+  kartoni: [dossier.render, 'kartoni'],
+  karton: [dossier.renderCard, 'kartoni'],
   trening: [session.render, 'klijenti'],
   pregled: [overview.render, 'pregled'],
   napredak: [progress.render, 'napredak'],
@@ -113,7 +118,7 @@ const ROUTES = {
 
 /** Доња трака на телефону (iPhone): четири најчешћа дијела + „Још“ са цијелим менијем */
 const TABBAR = [
-  ['klijenti', 'Клијенти', ICONS.users, ['klijenti']],
+  ['klijenti', 'Клијенти', ICONS.users, ['klijenti', 'kartoni']],
   ['raspored', 'Распоред', ICONS.cal, ['raspored']],
   ['programi', 'Тренинг', ICONS.dumbbell, ['programi', 'gotovi-programi', 'biblioteka', 'atlas']],
   ['lab', 'Лаб', ICO_LAB, ['lab', 'recepti', 'planovi-ishrane', 'ishrana', 'ishrana/posno-fit', 'posno-kalkulator']],

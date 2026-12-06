@@ -1,0 +1,122 @@
+import { describe, it, expect } from 'vitest';
+import { dossierRows, monthlyProgress, mainKey, monthList, strengthByMonth } from '../src/domain/dossier.js';
+import { exerciseBests, suggestKg, e1rm } from '../src/domain/assessment.js';
+import { paramSeries, PARAM } from '../src/domain/findings.js';
+
+const F = (id, date, values) => ({ id, clientId: 'c', date, kind: 'body', createdAt: date + 'T10:00:00Z', deleted: 0, values });
+const findings = [
+  F('f1', '2026-07-14', [{ paramId: 'tezina', value: 91.4 }, { paramId: 'mast', value: 23.9 }, { paramId: 'misici', value: 38 }, { paramId: 'pmm', value: 60.5 }, { paramId: 'glukoza', value: 5 }]),
+  F('f2', '2026-08-20', [{ paramId: 'tezina', value: 88.9 }, { paramId: 'mast', value: 20.5 }, { paramId: 'misici', value: 40.4 }]),
+  F('f3', '2026-08-28', [{ paramId: 'tezina', value: 88.1 }, { paramId: 'mast', value: 18, method: 'navy' }]),
+];
+
+describe('Tanita параметри', () => {
+  it('нови параметри постоје у каталогу', () => {
+    for (const id of ['vodaKg', 'pmm', 'kosti', 'bmrIzmj', 'metStarost', 'impedanca']) expect(PARAM[id]).toBeTruthy();
+  });
+});
+
+describe('картон', () => {
+  it('разврстава по групама, почетно/посљедње/промјена, мјесечне вриједности', () => {
+    const g = dossierRows(findings, { goal: 'смањење масти' });
+    const ids = g.map((x) => x.id);
+    expect(ids).toEqual(['osnovno', 'sastav', 'lab']);
+    const w = g[0].rows.find((r) => r.key === 'tezina');
+    expect(w.first).toEqual({ date: '2026-07-14', value: 91.4 });
+    expect(w.last.value).toBe(88.1);
+    expect(w.delta).toBeCloseTo(-3.3, 5);
+    expect(w.verdict).toBe('better'); // циљ смањење → маса доле је боље
+    expect(w.monthly).toEqual({ '2026-07': 91.4, '2026-08': 88.1 }); // посљедње у мјесецу
+    // методе се не мијешају: ваге „mast“ и „mast@navy“ су засебни редови
+    const sastav = g.find((x) => x.id === 'sastav').rows.map((r) => r.key);
+    expect(sastav).toContain('mast'); expect(sastav).toContain('mast@navy');
+    expect(sastav.indexOf('mast')).toBeLessThan(sastav.indexOf('pmm'));
+  });
+  it('главни кључ = метода са највише мјерења', () => {
+    const s = paramSeries(findings);
+    expect(mainKey(s, 'mast')).toBe('mast');
+    expect(mainKey(s, 'struk')).toBe(null);
+  });
+  it('листа мјесеци', () => {
+    expect(monthList('2026-03-15', 4)).toEqual(['2025-12', '2026-01', '2026-02', '2026-03']);
+  });
+});
+
+describe('мјесечни напредак и максимуми', () => {
+  const exMap = new Map([['bench', { id: 'bench', type: 'load' }], ['plank', { id: 'plank', type: 'time' }]]);
+  const sessions = [
+    { id: 's1', clientId: 'c', date: '2026-07-20', status: 'done' },
+    { id: 's2', clientId: 'c', date: '2026-08-10', status: 'done' },
+    { id: 's3', clientId: 'c', date: '2026-08-12', status: 'skipped' },
+    { id: 's4', clientId: 'c', date: '2026-08-15', status: 'planned' },
+    { id: 's5', clientId: 'c', date: '2026-08-25', status: 'done' },
+  ];
+  const S = (id, sessionId, exerciseId, reps, weightKg, done = 1, durationSec = null) => ({ id, sessionId, exerciseId, reps, weightKg, done, durationSec, deleted: 0 });
+  const sets = [
+    S('a', 's1', 'bench', 8, 60), S('b', 's1', 'bench', 6, 65),
+    S('c', 's2', 'bench', 8, 65), S('d', 's2', 'plank', null, null, 1, 60),
+    S('e', 's3', 'bench', 5, 100), // прескочен тренинг — не рачуна се
+    S('f', 's5', 'bench', 5, 70), S('g', 's5', 'bench', 10, 50, 0), // незавршена серија
+  ];
+  it('максимуми по вјежби', () => {
+    const b = exerciseBests(sets, new Map(sessions.map((s) => [s.id, s])));
+    const bench = b.get('bench');
+    expect(bench.top).toEqual({ kg: 70, reps: 5, date: '2026-08-25' });
+    expect(bench.e1.value).toBeCloseTo(e1rm(65, 8), 5); // 65×8 = 82,3 > 70×5 = 81,7
+    expect(bench.reps.reps).toBe(8);
+    expect(b.get('plank').dur.sec).toBe(60);
+    // искључен тренинг који се управо попуњава
+    expect(exerciseBests(sets, new Map(sessions.map((s) => [s.id, s])), { excludeSessionId: 's5' }).get('bench').top.kg).toBe(65);
+  });
+  it('приједлог кг из 1RM', () => {
+    expect(suggestKg(100, 1)).toBe(100);
+    expect(suggestKg(100, 10)).toBe(75); // 100/1,333 = 75
+    expect(suggestKg(82.33, 8)).toBe(65);
+    expect(suggestKg(null, 8)).toBe(null);
+  });
+  it('мјесечни преглед', () => {
+    const mp = monthlyProgress({ findings, sessions, sets, exMap, months: 3, today: '2026-08-31' });
+    expect(mp.rows.map((r) => r.ym)).toEqual(['2026-08', '2026-07', '2026-06']);
+    const [aug, jul] = mp.rows;
+    expect(jul.done).toBe(1); expect(jul.volume).toBe(8 * 60 + 6 * 65);
+    expect(aug.done).toBe(2); expect(aug.skipped).toBe(1); expect(aug.missed).toBe(1);
+    expect(aug.setsDone).toBe(3); expect(aug.volume).toBe(8 * 65 + 5 * 70);
+    expect(aug.body.tezina.value).toBe(88.1);
+    expect(aug.body.tezina.delta).toBeCloseTo(-3.3, 5);
+    expect(aug.body.mast.key).toBe('mast');
+    expect(aug.prs).toBe(1);
+    expect(aug.lifts[0].exerciseId).toBe('bench');
+    expect(strengthByMonth(sets, new Map(sessions.map((s) => [s.id, s]))).get('bench')['2026-07']).toBeCloseTo(e1rm(65, 6), 5);
+  });
+});
+
+describe('увоз мјерења по имену', () => {
+  const file = { format: 'trener-mjerenja', version: 1, clients: [
+    { firstName: 'Петар', lastName: 'Петровић', sex: 'm', heightCm: 180, findings: [{ date: '2026-07-14', title: 'Вага', values: [{ paramId: 'tezina', value: 91.4 }, { paramId: 'pmm', value: 60.5 }] }] },
+    { firstName: 'Ана', lastName: 'Петровић', sex: 'f', heightCm: 168, findings: [{ date: '2026-07-14', values: [{ paramId: 'tezina', value: 58.2 }] }] },
+  ] };
+  it('препознаје постојећег клијента и латиницу, допуњава само празна поља', async () => {
+    const { planMeasurementImport } = await import('../src/domain/dossier.js');
+    const clients = [{ id: 'x', firstName: 'Petar', lastName: 'Petrovic', sex: 'm', heightCm: null, deleted: 0 }];
+    const p = planMeasurementImport(file, clients, []);
+    expect(p.ok).toBe(true);
+    expect(p.items[0].existing.id).toBe('x');
+    expect(p.items[0].clientPatch).toEqual({ heightCm: 180 });
+    expect(p.items[1].existing).toBe(null);
+    expect(p.items[1].newClient).toMatchObject({ firstName: 'Ана', sex: 'f', heightCm: 168, startDate: '2026-07-14' });
+    expect(p.items[0].add[0].values[1]).toMatchObject({ paramId: 'pmm', unit: 'kg', value: 60.5 });
+  });
+  it('поновни увоз не дуплира', async () => {
+    const { planMeasurementImport } = await import('../src/domain/dossier.js');
+    const clients = [{ id: 'x', firstName: 'Петар', lastName: 'Петровић', deleted: 0 }];
+    const findings = [{ id: 'f', clientId: 'x', date: '2026-07-14', deleted: 0, values: [{ paramId: 'pmm', value: 60.5 }, { paramId: 'tezina', value: 91.4 }] }];
+    const p = planMeasurementImport(file, clients, findings);
+    expect(p.items[0].add.length).toBe(0); expect(p.items[0].skip).toBe(1);
+  });
+  it('одбија непознат формат и параметар', async () => {
+    const { planMeasurementImport } = await import('../src/domain/dossier.js');
+    expect(planMeasurementImport({ format: 'x' }, [], []).ok).toBe(false);
+    const bad = planMeasurementImport({ format: 'trener-mjerenja', clients: [{ firstName: 'A', lastName: 'B', findings: [{ date: '2026-01-01', values: [{ paramId: 'nepostoji', value: 1 }] }] }] }, [], []);
+    expect(bad.ok).toBe(false);
+  });
+});

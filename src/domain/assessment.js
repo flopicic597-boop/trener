@@ -136,6 +136,37 @@ export function personalRecords(sets, sessionsById) {
   }
   return [...by.values()];
 }
+/**
+ * Максимуми клијента по вјежби (за подсјетник при уносу тренинга). Рачуна само ЗАВРШЕНЕ серије
+ * из тренинга који нису прескочени; excludeSessionId искључује тренинг који се управо попуњава.
+ * Враћа Map(exerciseId → { top: {kg, reps, date} највеће оптерећење (при истом kg више понављања),
+ *   e1: {value, kg, reps, date} најбољи процијењени 1RM, reps: {reps, kg, date} највише понављања,
+ *   dur: {sec, date} најдуже трајање })
+ */
+export function exerciseBests(sets, sessionsById, { excludeSessionId = null } = {}) {
+  const by = new Map();
+  for (const s of sets) {
+    if (s.done !== 1 || s.deleted || s.sessionId === excludeSessionId) continue;
+    const ses = sessionsById.get(s.sessionId);
+    if (!ses || ses.deleted || ses.status === 'skipped') continue;
+    const r = by.get(s.exerciseId) || { top: null, e1: null, reps: null, dur: null };
+    const kg = s.weightKg > 0 ? s.weightKg : 0;
+    if (kg > 0 && s.reps > 0 && (!r.top || kg > r.top.kg || (kg === r.top.kg && s.reps > r.top.reps))) r.top = { kg, reps: s.reps, date: ses.date };
+    const e = e1rm(s.weightKg, s.reps);
+    if (e && (!r.e1 || e > r.e1.value)) r.e1 = { value: e, kg, reps: s.reps, date: ses.date };
+    if (s.reps > 0 && (!r.reps || s.reps > r.reps.reps || (s.reps === r.reps.reps && kg > r.reps.kg))) r.reps = { reps: s.reps, kg, date: ses.date };
+    if (s.durationSec > 0 && (!r.dur || s.durationSec > r.dur.sec)) r.dur = { sec: s.durationSec, date: ses.date };
+    by.set(s.exerciseId, r);
+  }
+  return by;
+}
+/** Оптерећење за задати број понављања из процијењеног 1RM (Epley обрнуто), заокружено на корак (2,5 kg) */
+export function suggestKg(best1rm, reps, step = 2.5) {
+  if (!(best1rm > 0) || !(reps > 0) || reps > 15) return null;
+  const kg = reps === 1 ? best1rm : best1rm / (1 + reps / 30);
+  return Math.max(step, Math.floor(kg / step + 0.05) * step); // наниже, уз толеранцију заокруживања 1RM
+}
+
 /** Серија 1RM кроз вријеме за једну вјежбу: [{x: датум, y: најбољи e1RM тог дана}] */
 export function e1rmSeries(sets, sessionsById, exerciseId) {
   const day = new Map();

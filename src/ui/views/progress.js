@@ -112,6 +112,7 @@ export async function renderClientProgress(root, clientId) {
 
   root.innerHTML = `<div class="stack">
     ${periodPicker()}
+    <a class="banner" href="#/klijent/${clientId}/karton" style="text-decoration:none;color:inherit"><div style="flex:1"><b>Напредак по мјесецима</b> — маса, маст, мишићи, снага (1RM), обим и долазност мјесец по мјесец налазе се у картону клијента.</div><span class="btn sm">Картон</span></a>
     <section class="card pad stack"><h3>Поређење са претходним периодом</h3>${comparisonHtml(cur, prev)}</section>
     <section class="card pad stack"><h3>Конкретне промјене</h3>${findingsHtml(findings)}</section>
     ${extraHtml(sessions, sets, exMap, from, to)}

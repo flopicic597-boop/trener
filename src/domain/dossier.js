@@ -2,7 +2,7 @@
 // по мјесецима; мјесечни напредак (тренинзи, обим, тијело, снага). Чисте функције — без базе.
 import { PARAM, PARAMS, paramSeries, judge, goalDir } from './findings.js';
 import { e1rm } from './assessment.js';
-import { addMonths, monthStart, normSearch } from '../lib/util.js';
+import { addMonths, addDays, monthStart, normSearch } from '../lib/util.js';
 
 const sf = PARAMS.filter((p) => p.id.startsWith('sf_')).map((p) => p.id);
 const byKind = (k) => PARAMS.filter((p) => p.kind === k).map((p) => p.id);
@@ -173,3 +173,72 @@ export function planMeasurementImport(obj, clients, findings) {
   });
   return { ok: !errors.length, errors, items };
 }
+
+/* ------------------------------------------------------------------ */
+/* Мјесечни извјештај за клијента                                       */
+/* ------------------------------------------------------------------ */
+const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+/** Претходни мјесец у односу на дан (YYYY-MM) */
+export const prevMonth = (day) => ym(addMonths(monthStart(day), -1));
+
+/**
+ * Шта је урађено у мјесецу `month` (YYYY-MM) и какав је напредак:
+ * { month, from, to, done, skipped, missed, planned, setsDone, volume, minutes, avg: {mood, sleep, rpe, soreness, energy, stress},
+ *   sessions: [{date, name, sets, volume}], exercises: [{exerciseId, sessions, sets, top, e1, prevE1, delta, pr}],
+ *   body: [{key, paramId, name, unit, dir, before, now, delta, verdict}], prs }
+ */
+export function monthReport({ findings, sessions, sets, exMap, month, goal = '', today }) {
+  const from = month + '-01', to = addMonths(from, 1).slice(0, 8) + '01';
+  const inM = (d) => d >= from && d < to;
+  const live = sessions.filter((s) => !s.deleted);
+  const byId = new Map(live.map((s) => [s.id, s]));
+  const ms = live.filter((s) => inM(s.date)).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const done = ms.filter((s) => s.status === 'done');
+  const R = { month, from, to: isoPrev(to), done: done.length, skipped: ms.filter((s) => s.status === 'skipped').length, missed: 0, planned: ms.length, setsDone: 0, volume: 0, minutes: 0, avg: {}, sessions: [], exercises: [], body: [], prs: 0 };
+  R.missed = ms.filter((s) => s.status === 'planned' && s.date < today).length;
+  for (const k of ['mood', 'sleep', 'rpe', 'soreness', 'energy', 'stress']) R.avg[k] = avg(done.map((s) => s[k]).filter((v) => typeof v === 'number'));
+  R.minutes = done.reduce((a, s) => a + (s.durationMin > 0 ? s.durationMin : 0), 0);
+  const perSes = new Map(done.map((s) => [s.id, { date: s.date, name: s.programName || 'Тренинг', sets: 0, volume: 0 }]));
+  const perEx = new Map();
+  const before = new Map(); // најбољи 1RM прије мјесеца
+  for (const x of sets) {
+    if (x.done !== 1 || x.deleted) continue;
+    const ses = byId.get(x.sessionId);
+    if (!ses || ses.status === 'skipped') continue;
+    const e = e1rm(x.weightKg, x.reps);
+    if (ses.date < from) { if (e) before.set(x.exerciseId, Math.max(before.get(x.exerciseId) || 0, e)); continue; }
+    if (!inM(ses.date)) continue;
+    const ex = exMap.get(x.exerciseId);
+    const vol = ex?.type === 'load' && x.reps > 0 && x.weightKg > 0 ? x.reps * x.weightKg : 0;
+    R.setsDone++; R.volume += vol;
+    const ps = perSes.get(x.sessionId); if (ps) { ps.sets++; ps.volume += vol; }
+    const o = perEx.get(x.exerciseId) || { exerciseId: x.exerciseId, ses: new Set(), sets: 0, top: null, e1: null, reps: null, dur: null };
+    o.ses.add(x.sessionId); o.sets++;
+    if (x.weightKg > 0 && x.reps > 0 && (!o.top || x.weightKg > o.top.kg || (x.weightKg === o.top.kg && x.reps > o.top.reps))) o.top = { kg: x.weightKg, reps: x.reps };
+    if (e && (!o.e1 || e > o.e1)) o.e1 = e;
+    if (x.reps > 0 && (!o.reps || x.reps > o.reps)) o.reps = x.reps;
+    if (x.durationSec > 0 && (!o.dur || x.durationSec > o.dur)) o.dur = x.durationSec;
+    perEx.set(x.exerciseId, o);
+  }
+  R.volume = Math.round(R.volume);
+  R.sessions = [...perSes.values()].map((s) => ({ ...s, volume: Math.round(s.volume) }));
+  R.exercises = [...perEx.values()].map((o) => {
+    const prev = before.get(o.exerciseId) || null;
+    const pr = !!(o.e1 && prev && o.e1 > prev + 0.01);
+    if (pr) R.prs++;
+    return { exerciseId: o.exerciseId, sessions: o.ses.size, sets: o.sets, top: o.top, e1: o.e1, prevE1: prev, delta: o.e1 && prev ? o.e1 - prev : null, pr, reps: o.reps, dur: o.dur };
+  }).sort((a, b) => b.sets - a.sets);
+  // мјерења: посљедња вриједност у мјесецу наспрам посљедње прије мјесеца
+  const series = paramSeries(findings);
+  for (const g of dossierRows(findings, { goal })) for (const r of g.rows) {
+    const pts = series.get(r.key);
+    const inside = pts.filter((p) => inM(p.date)), prior = pts.filter((p) => p.date < from);
+    if (!inside.length) continue;
+    const now = inside[inside.length - 1], b = prior.length ? prior[prior.length - 1] : (inside.length > 1 ? inside[0] : null);
+    const delta = b ? now.value - b.value : null;
+    R.body.push({ key: r.key, paramId: r.paramId, group: g.name, name: r.name, unit: r.unit, dir: r.dir, before: b ? { date: b.date, value: b.value } : null, now: { date: now.date, value: now.value }, delta, verdict: b ? judge(r.dir, b.value, now.value, now.ref) : 'neutral' });
+  }
+  return R;
+}
+const isoPrev = (firstOfNext) => addDays(firstOfNext, -1);

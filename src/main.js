@@ -33,6 +33,7 @@ import * as atlas from './ui/views/atlas.js';
 import * as posnofit from './ui/views/posnofit.js';
 import * as lab from './ui/views/lab.js';
 import * as dossier from './ui/views/dossier.js';
+import * as monthreport from './ui/views/monthreport.js';
 import { loadLab } from './data/lab.js';
 import { esc } from './lib/util.js';
 import * as cloud from './sync/auto.js';
@@ -105,6 +106,7 @@ const ROUTES = {
   nalaz: [findings.renderEditor, 'klijenti'],
   raspored: [schedule.render, 'raspored'],
   izvjestaj: [report.render, 'klijenti'],
+  mjesecni: [monthreport.render, 'klijenti'],
   atlas: [atlas.render, 'atlas'],
   ishrana: [nutrition.render, 'ishrana'],
   'posno-stampa': [posnofit.renderPrint, 'ishrana/posno-fit'],

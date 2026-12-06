@@ -120,3 +120,37 @@ describe('увоз мјерења по имену', () => {
     expect(bad.ok).toBe(false);
   });
 });
+
+describe('мјесечни извјештај', () => {
+  it('урађено и напредак у мјесецу', async () => {
+    const { monthReport, prevMonth } = await import('../src/domain/dossier.js');
+    expect(prevMonth('2026-12-06')).toBe('2026-11');
+    expect(prevMonth('2026-01-15')).toBe('2025-12');
+    const exMap = new Map([['bench', { id: 'bench', type: 'load' }]]);
+    const sessions = [
+      { id: 'a', date: '2026-07-20', status: 'done' },
+      { id: 'b', date: '2026-08-05', status: 'done', programName: 'Горњи', energy: 4, soreness: 2, durationMin: 60 },
+      { id: 'c', date: '2026-08-19', status: 'done', programName: 'Горњи', energy: 2, soreness: 4, durationMin: 60 },
+      { id: 'd', date: '2026-08-21', status: 'skipped' },
+      { id: 'e', date: '2026-08-28', status: 'planned' },
+    ];
+    const S = (id, sessionId, reps, weightKg) => ({ id, sessionId, exerciseId: 'bench', reps, weightKg, done: 1, deleted: 0 });
+    const sets = [S('1', 'a', 8, 60), S('2', 'b', 8, 62.5), S('3', 'c', 6, 70), S('4', 'c', 6, 70)];
+    const findings = [
+      { id: 'f1', date: '2026-07-14', createdAt: 'x', deleted: 0, values: [{ paramId: 'tezina', value: 80 }] },
+      { id: 'f2', date: '2026-08-14', createdAt: 'x', deleted: 0, values: [{ paramId: 'tezina', value: 78.5 }, { paramId: 'struk', value: 90 }] },
+    ];
+    const R = monthReport({ findings, sessions, sets, exMap, month: '2026-08', goal: 'смањење масти', today: '2026-09-02' });
+    expect(R.from).toBe('2026-08-01'); expect(R.to).toBe('2026-08-31');
+    expect(R.done).toBe(2); expect(R.skipped).toBe(1); expect(R.missed).toBe(1);
+    expect(R.setsDone).toBe(3); expect(R.volume).toBe(8 * 62.5 + 2 * 6 * 70);
+    expect(R.minutes).toBe(120); expect(R.avg.energy).toBe(3); expect(R.avg.soreness).toBe(3);
+    expect(R.sessions.map((s) => s.sets)).toEqual([1, 2]);
+    const b = R.exercises[0];
+    expect(b.top).toEqual({ kg: 70, reps: 6 }); expect(b.pr).toBe(true); expect(R.prs).toBe(1);
+    expect(b.delta).toBeCloseTo(70 * 1.2 - 60 * (1 + 8 / 30), 5);
+    const w = R.body.find((x) => x.key === 'tezina');
+    expect(w.before.value).toBe(80); expect(w.now.value).toBe(78.5); expect(w.verdict).toBe('better');
+    expect(R.body.find((x) => x.key === 'struk').before).toBe(null);
+  });
+});

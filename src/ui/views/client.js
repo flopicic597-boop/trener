@@ -30,7 +30,7 @@ export async function render(main, [id, tab = 'trening']) {
       <div style="flex:1 1 260px;min-width:0"><h1>${esc(fullName(c))}</h1>
         <div class="row small muted">${c.archived ? '<span class="chip warn">Архивиран</span>' : ''}<a href="#/klijent/${id}/clanarina" style="text-decoration:none" title="Чланарина">${statusChip(ms)}</a>${hs.flagged && !hs.cleared ? `<a href="#/klijent/${id}/zdravlje" class="chip bad" style="text-decoration:none">⚠ сагласност љекара</a>` : !hs.filled ? `<a href="#/klijent/${id}/zdravlje" class="chip warn" style="text-decoration:none">упитник о здрављу</a>` : ''}${injN ? `<a href="#/klijent/${id}/zdravlje" class="chip bad" style="text-decoration:none">повреде: ${injN}</a>` : ''}<span>Циљ: <b style="color:var(--fg)">${esc(c.goal || '—')}</b></span><span>Почетак: ${fmtDate(c.startDate)}</span>${c.phone ? `<span>Тел: ${esc(c.phone)}</span>` : ''}${c.email ? `<span>${esc(c.email)}</span>` : ''}</div>
         ${c.note ? `<p class="small" style="margin-top:6px">${esc(c.note)}</p>` : ''}</div>
-      <div class="row"><a class="btn" href="#/izvjestaj/${id}">Извјештај (PDF)</a><button class="btn" data-act="edit">Измијени</button>
+      <div class="row"><a class="btn primary" href="#/mjesecni/${id}">Мјесечни извјештај (PDF)</a><a class="btn" href="#/izvjestaj/${id}">Извјештај за период</a><button class="btn" data-act="edit">Измијени</button>
         <button class="btn ${c.archived ? '' : 'danger'}" data-act="arch">${c.archived ? 'Врати из архиве' : 'Архивирај'}</button></div>
     </div></div>
     <nav class="tabs">${TABS.map(([k, v]) => `<a href="#/klijent/${id}/${k}" class="${k === tab ? 'on' : ''}">${v}</a>`).join('')}</nav>

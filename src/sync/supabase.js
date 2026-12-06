@@ -3,9 +3,9 @@ import { createClient } from '@supabase/supabase-js';
 
 const BUCKET = 'trener-prilozi';
 
-export function createSupabase(url, key) {
+export function createSupabase(url, key, storageKey = 'trener-auth') {
   return createClient(url, key, {
-    auth: { persistSession: true, autoRefreshToken: true, storageKey: 'trener-auth', detectSessionInUrl: false },
+    auth: { persistSession: true, autoRefreshToken: true, storageKey, detectSessionInUrl: false },
   });
 }
 

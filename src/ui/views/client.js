@@ -19,7 +19,7 @@ export async function render(main, [id, tab = 'trening']) {
   const c = await repo.getClient(id);
   if (!c) { main.innerHTML = '<div class="wrap"><p class="empty card">Клијент није пронађен.</p></div>'; return; }
   if (st.cid !== id) { st.cid = id; st.day = today(); st.month = monthStart(today()); }
-  const TABS = [['trening', 'Календар и унос'], ['istorija', 'Историја'], ['programi', 'Програми'], ['napredak', 'Напредак'], ['karton', 'Картон'], ['tijelo', 'Тијело 3Д'], ['nalazi', 'Мјерења и налази'], ['sastav', 'Састав тијела'], ['zdravlje', 'Здравље'], ['plan', 'Циљеви и исхрана'], ['clanarina', 'Чланарина и пакети']];
+  const TABS = [['trening', 'Календар и унос'], ['istorija', 'Историја'], ['programi', 'Програми'], ['napredak', 'Напредак'], ['karton', 'Картон'], ['tijelo', 'Тијело 3Д'], ['nalazi', 'Мјерења и налази'], ['sastav', 'Састав тијела'], ['zdravlje', 'Здравље'], ['plan', 'Циљеви и исхрана'], ['clanarina', 'Чланарина и пакети'], ['pristup', c.shareId ? 'Приступ (телефон) ✓' : 'Приступ (телефон)']];
   const hs = healthState(c), injN = activeInjuries(c).length;
   const [pays, opts] = await Promise.all([repo.listPayments({ clientId: id }), repo.getOptions()]);
   const ms = statusOf(pays, opts);
@@ -51,6 +51,7 @@ export async function render(main, [id, tab = 'trening']) {
   if (tab === 'zdravlje') return renderClientHealth(root, c);
   if (tab === 'plan') return renderClientPlan(root, c);
   if (tab === 'tijelo') return renderClientBody(root, c);
+  if (tab === 'pristup') return (await import('./clientaccess.js')).renderClientAccess(root, c);
   return calendar(root, c);
 }
 

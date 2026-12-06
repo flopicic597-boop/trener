@@ -1,6 +1,6 @@
 // Унос тренинга: расположење, сан, статус и табела серија. Све се чува аутоматски.
 import { repo, save, queueSave, flushSaves, confirmDlg, toast, katStyle, fullName, openModal, closeModal } from '../core.js';
-import { esc, fmtDate, fmtDateLong, fmtNum, parseNum, parseDuration, isValidDate, isValidTime } from '../../lib/util.js';
+import { esc, fmtDate, fmtDateLong, fmtDateTime, fmtNum, parseNum, parseDuration, isValidDate, isValidTime } from '../../lib/util.js';
 import { STATUS, STATUS_ORDER, MOOD_LABEL, TEMPO_HELP, fmtTempo, normalizeTempo, validateSet } from '../../domain/rules.js';
 import { TYPE_SHORT } from '../../data/exercises-seed.js';
 import { pickExercise, scheduleDialog } from '../dialogs.js';
@@ -29,7 +29,7 @@ export async function render(main, [id]) {
 
   main.innerHTML = `<div class="wrap">
     <a href="#/klijent/${s.clientId}" class="muted" style="text-decoration:none">← ${esc(fullName(client))}</a>
-    <div class="phead"><div><div class="eyebrow">${esc(fullName(client))}</div><h1>Тренинг</h1><div class="muted">${fmtDateLong(s.date)}</div></div>
+    <div class="phead"><div><div class="eyebrow">${esc(fullName(client))}</div><h1>Тренинг</h1><div class="muted">${fmtDateLong(s.date)}</div>${s.clientDoneAt ? `<div class="chip ok" title="Клијент је потврдио тренинг на свом телефону">📱 клијент потврдио ${fmtDateTime(s.clientDoneAt)}</div>` : ''}${s.clientNote ? `<p class="small">Порука клијента: „${esc(s.clientNote)}“</p>` : ''}</div>
       <div class="row"><button class="btn" data-act="copy">Копирај…</button><button class="btn" data-act="tpl">Сачувај као програм</button><button class="btn danger" data-act="del">Обриши</button></div></div>
 
     ${activeInjuries(client).length ? `<div class="banner bad"><div><b>Активне повреде/ограничења:</b> ${activeInjuries(client).map((i) => esc(i.area) + (i.note ? ' — ' + esc(i.note) : '')).join('; ')}</div></div>` : ''}

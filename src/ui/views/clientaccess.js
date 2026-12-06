@@ -1,0 +1,65 @@
+// Профил клијента → „Приступ (телефон)“: тренер повезује налог клијента, даје му код за
+// повезивање и упутство за iPhone/Android. Клијент тада на телефону види само своје тренинге.
+import { repo, toast, confirmDlg, db } from '../core.js';
+import { esc, fmtDateTime } from '../../lib/util.js';
+import * as cloud from '../../sync/auto.js';
+
+const appUrl = () => new URL('vjezbac.html', location.href.split('#')[0]).href;
+
+export async function renderClientAccess(root, c) {
+  const s = cloud.status();
+  const last = (await db.meta.get('share.lastFromClient.' + c.id))?.value || null;
+  const done = (await repo.listSessions({ clientId: c.id })).filter((x) => x.clientDoneAt).sort((a, b) => b.clientDoneAt.localeCompare(a.clientDoneAt));
+  const msg = () => `Здраво ${c.firstName}! Твоји тренинзи су у апликацији:\n${appUrl()}\n\n1) Отвори везу у Safari-ју.\n2) Дугме Дијели (квадрат са стрелицом) → „Додај на почетни екран“ (Add to Home Screen).\n3) Отвори апликацију „Мој тренинг“ са почетног екрана.\n4) Пријави се е-поштом ${c.shareEmail} и лозинком коју сам ти дао.\n5) Унеси код за повезивање: ${c.shareCode}`;
+
+  if (s.phase !== 'ready') {
+    root.innerHTML = `<section class="card pad stack"><h3>Приступ за клијента (телефон)</h3>
+      <p>Клијент може на свом телефону да види тренинге које му закажете, потврди урађено и упише стварне килаже и понављања. Све што уради стиже у његов профил код вас.</p>
+      <div class="banner info small"><div>За ово је потребан <b>аутоматски пренос</b> (Supabase). Укључите га у <a href="#/podaci">Подаци и копије → Аутоматски пренос</a>, па се вратите овдје.</div></div></section>`;
+    return;
+  }
+  if (!c.shareId) {
+    root.innerHTML = `<section class="card pad stack"><h3>Приступ за клијента (телефон)</h3>
+      <p>${esc(c.firstName)} ће на телефону видјети <b>само своје тренинге</b> (план, вјежбе, серије), моћи ће да потврди урађено и измијени понављања, килаже и трајање. Не види ваше напомене, мјерења, налазе, чланарину ни друге клијенте. Све што уради стиже овдје, у профил клијента.</p>
+      <ol class="small stack" style="padding-left:18px;margin:0">
+        <li><b>Налог за клијента</b> (једном): <a href="https://supabase.com/dashboard" target="_blank" rel="noopener">Supabase</a> → ваш пројекат → <b>Authentication → Users → Add user → Create new user</b>: е-пошта клијента и привремена лозинка, укључите <b>Auto Confirm User</b>. Лозинку дајте клијенту лично.</li>
+        <li>Ако то још нисте урадили: <b>SQL Editor</b> → налијепите датотеку <code>supabase/klijent-pristup.sql</code> → <b>Run</b> (једном за све клијенте).</li>
+        <li>Унесите исту е-пошту овдје и додирните „Повежи“.</li>
+      </ol>
+      <div class="row" style="align-items:flex-end"><div class="field grow"><label for="ca-mail">Е-пошта налога клијента</label><input id="ca-mail" class="inp" type="email" autocomplete="off" value="${esc(c.email || '')}" placeholder="ime@primjer.com"></div>
+        <button class="btn primary" id="ca-link">Повежи</button></div>
+      <p class="err" id="ca-err"></p></section>`;
+    root.querySelector('#ca-link').onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Повезујем…';
+      try { await cloud.createClientAccess(c.id, root.querySelector('#ca-mail').value); toast('Налог клијента је повезан.'); renderClientAccess(root, await repo.getClient(c.id)); }
+      catch (err) { root.querySelector('#ca-err').textContent = err.message; b.disabled = false; b.textContent = 'Повежи'; }
+    };
+    return;
+  }
+
+  root.innerHTML = `<section class="card pad stack"><div class="row between"><h3>Приступ за клијента (телефон)</h3><span class="chip ok">повезано</span></div>
+      <div class="cmp">
+        <div class="c"><div class="lbl">Налог</div><div class="v small">${esc(c.shareEmail || '')}</div></div>
+        <div class="c"><div class="lbl">Код за повезивање</div><div class="v sharecode">${esc(c.shareCode)}</div><div class="small muted">уноси се једном, при првој пријави</div></div>
+        <div class="c"><div class="lbl">Посљедња потврда са телефона</div><div class="v small">${last ? fmtDateTime(last) : '—'}</div></div>
+      </div>
+      <div class="field"><label>Апликација за клијента</label><div class="row"><input class="inp grow" readonly value="${esc(appUrl())}" id="ca-url"><button class="btn" id="ca-copyurl">Копирај везу</button></div></div>
+      <div class="row"><button class="btn primary" id="ca-msg">Копирај поруку за клијента</button><button class="btn" id="ca-new">Нови код</button><button class="btn danger" id="ca-off">Укини приступ</button></div>
+      <p class="small muted">Порука садржи везу, е-пошту и код — <b>не и лозинку</b> (њу дајте лично). „Нови код“: стари код престаје да ради, клијент уноси нови. ${cloud.shareProblem() ? `<br><span class="err">${esc(cloud.shareProblem())}</span>` : ''}</p>
+      <p class="err" id="ca-err"></p></section>
+    <section class="card pad stack"><h3>Потврђено са телефона</h3>
+      ${done.length ? `<div class="list">${done.slice(0, 20).map((x) => `<a class="litem" href="#/trening/${x.id}"><div class="grow"><b>${esc(x.programName || 'Тренинг')}</b><small>${esc(x.date)} · потврђено ${fmtDateTime(x.clientDoneAt)}${x.clientNote ? ' · „' + esc(x.clientNote) + '“' : ''}</small></div><span class="chip ${x.status === 'done' ? 'ok' : 'muted'}">${x.status === 'done' ? 'урађено' : esc(x.status)}</span></a>`).join('')}</div>` : '<p class="muted small">Још ништа није потврђено.</p>'}
+    </section>`;
+  const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch { prompt('Копирајте:', t); } };
+  root.querySelector('#ca-copyurl').onclick = () => copy(appUrl(), 'Веза је копирана.');
+  root.querySelector('#ca-msg').onclick = () => copy(msg(), 'Порука је копирана — пошаљите је клијенту (Viber, WhatsApp, SMS).');
+  const err = (e) => { root.querySelector('#ca-err').textContent = e.message; };
+  root.querySelector('#ca-new').onclick = async () => {
+    if (!(await confirmDlg('Направити нови код? Стари код престаје да ради и клијент на телефону мора унијети нови.', { okText: 'Нови код' }))) return;
+    try { await cloud.createClientAccess(c.id, c.shareEmail); toast('Нови код је направљен.'); renderClientAccess(root, await repo.getClient(c.id)); } catch (e) { err(e); }
+  };
+  root.querySelector('#ca-off').onclick = async () => {
+    if (!(await confirmDlg(`Укинути приступ за <b>${esc(c.firstName)}</b>? Телефон више неће добијати ни слати тренинге. Све што је већ урађено остаје у профилу.`, { okText: 'Укини', danger: true }))) return;
+    try { await cloud.revokeClientAccess(c.id); toast('Приступ је укинут.'); renderClientAccess(root, await repo.getClient(c.id)); } catch (e) { err(e); }
+  };
+}

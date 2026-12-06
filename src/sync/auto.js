@@ -2,7 +2,8 @@
 // распоред (при покретању, сваки минут док је апликација отворена, убрзо послије сваког уноса,
 // при повратку интернета и при изласку из апликације). Supabase библиотека се учитава
 // тек када је пренос подешен.
-import { db, flushSaves } from '../ui/core.js';
+import { db, repo, flushSaves } from '../ui/core.js';
+import { today } from '../lib/util.js';
 import { deriveKey, randomSalt, makeCheck, verifyCheck } from './crypto.js';
 import { createSyncEngine } from './engine.js';
 
@@ -10,7 +11,7 @@ const ENV_URL = import.meta.env?.VITE_SUPABASE_URL || '';
 const ENV_KEY = import.meta.env?.VITE_SUPABASE_KEY || '';
 const INTERVAL = 60 * 1000;
 
-const st = { phase: 'off', error: null, running: false, last: null, email: null, sb: null, backend: null, engine: null, timer: null, debounce: null };
+const st = { phase: 'off', error: null, running: false, last: null, email: null, userId: null, sb: null, backend: null, engine: null, timer: null, debounce: null, shareKeys: new Map(), shareInfo: new Map() };
 const meta = { get: async (k) => (await db.meta.get(k))?.value ?? null, set: (k, v) => db.meta.put({ key: k, value: v }), del: (k) => db.meta.delete(k) };
 
 const emit = () => document.dispatchEvent(new CustomEvent('sync-status', { detail: status() }));
@@ -42,7 +43,7 @@ export async function start() {
     const { data } = await sb.auth.getSession();
     const user = data?.session?.user;
     if (!user) { st.phase = 'login'; return emit(); }
-    st.email = user.email;
+    st.email = user.email; st.userId = user.id;
     const { supabaseBackend } = await import('./supabase.js');
     st.backend = supabaseBackend(sb, user.id);
     const key = await meta.get('sync.key');
@@ -110,6 +111,9 @@ export async function syncNow() {
   try {
     await flushSaves();
     const res = await st.engine.sync();
+    // приступ клијената: послати им тренинге, примити њихове потврде (па их проширити на остале уређаје)
+    const merged = await syncShares().catch((e) => { console.warn('приступ клијента', e); st.shareError = e.message || String(e); return 0; });
+    if (merged) { res.pulled += merged; await st.engine.sync(); }
     st.last = res.at; st.error = null;
     if (res.pulled) document.dispatchEvent(new CustomEvent('sync-applied', { detail: res }));
     return res;
@@ -126,3 +130,72 @@ function schedule() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); else syncNow(); });
   document.addEventListener('data-changed', () => { clearTimeout(st.debounce); st.debounce = setTimeout(syncNow, 5000); });
 }
+
+/* ---------------- приступ за клијента (телефон) ---------------- */
+async function shareKit() {
+  return import('../sync/share.js');
+}
+async function shareKey(c) {
+  const k = c.shareId + '|' + c.shareCode;
+  if (st.shareKeys.has(k)) return st.shareKeys.get(k);
+  const { data, error } = await st.sb.from('trener_shares').select('id,salt,revoked,member_id').eq('id', c.shareId).maybeSingle();
+  if (error) throw new Error(error.message);
+  st.shareInfo.set(c.shareId, data || null);
+  if (!data || data.revoked) return null;
+  const { normCode } = await shareKit();
+  const key = await deriveKey(normCode(c.shareCode), data.salt);
+  st.shareKeys.set(k, key);
+  return key;
+}
+/** Размјена са свим клијентима који имају приступ; враћа број примљених измјена */
+async function syncShares() {
+  const list = (await db.clients.toArray()).filter((c) => !c.deleted && c.shareId && c.shareCode);
+  if (!list.length) return 0;
+  const { createTrainerShare, shareBackend } = await shareKit();
+  let merged = 0;
+  for (const c of list) {
+    const key = await shareKey(c);
+    if (!key) continue;
+    const eng = createTrainerShare({ db, backend: shareBackend(st.sb, c.shareId), key, shareId: c.shareId, clientId: c.id, me: st.userId, today: today() });
+    const r = await eng.sync();
+    merged += r.merged;
+    if (r.merged) await db.meta.put({ key: 'share.lastFromClient.' + c.id, value: new Date().toISOString() });
+  }
+  st.shareError = null;
+  return merged;
+}
+const needReady = () => { if (st.phase !== 'ready' || !st.sb) throw new Error('Прво укључите аутоматски пренос: Подаци и копије → Аутоматски пренос.'); };
+const sqlHint = (e) => (/trener_member_id|trener_shares|schema cache|does not exist|Could not find/i.test(e?.message || '') ? 'На серверу недостаје подешавање за приступ клијента: у Supabase → SQL Editor покрените датотеку supabase/klijent-pristup.sql (једном).' : e?.message || String(e));
+
+/** Повезује налог клијента (е-пошта из Supabase) са клијентом; враћа код за повезивање */
+export async function createClientAccess(clientId, email) {
+  needReady();
+  email = (email || '').trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Унесите исправну е-пошту налога клијента.');
+  const { data: mid, error } = await st.sb.rpc('trener_member_id', { p_email: email });
+  if (error) throw new Error(sqlHint(error));
+  if (!mid) throw new Error('Налог са том е-поштом не постоји. Направите га у Supabase: Authentication → Users → Add user (укључите Auto Confirm User).');
+  if (mid === st.userId) throw new Error('То је ваш налог тренера — клијент треба да има свој налог (другу е-пошту).');
+  const { newShareCode, normCode, resetShare } = await shareKit();
+  const code = newShareCode(), salt = randomSalt();
+  const key = await deriveKey(normCode(code), salt);
+  const { data, error: e2 } = await st.sb.from('trener_shares').insert({ member_id: mid, salt, check_val: await makeCheck(key) }).select('id').single();
+  if (e2) throw new Error(sqlHint(e2));
+  const c = await repo.getClient(clientId);
+  if (c?.shareId) await st.sb.from('trener_shares').update({ revoked: true }).eq('id', c.shareId);
+  await repo.saveClient({ id: clientId, shareId: data.id, shareCode: code, shareEmail: email });
+  await resetShare(db, data.id);
+  syncNow();
+  return code;
+}
+/** Укида приступ клијента (сервер више не дозвољава читање ни слање) */
+export async function revokeClientAccess(clientId) {
+  needReady();
+  const c = await repo.getClient(clientId);
+  if (c?.shareId) {
+    const { error } = await st.sb.from('trener_shares').update({ revoked: true }).eq('id', c.shareId);
+    if (error) throw new Error(sqlHint(error));
+  }
+  await repo.saveClient({ id: clientId, shareId: null, shareCode: null, shareEmail: null });
+}
+export const shareProblem = () => st.shareError || null;

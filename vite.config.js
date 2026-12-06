@@ -8,12 +8,25 @@ export default defineConfig({
   // релативне путање: апликација ради и из подфасцикле (нпр. GitHub Pages /име-репозиторијума/)
   base: './',
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  // двије странице: апликација тренера (index.html) и „Мој тренинг“ за клијента (vjezbac.html)
+  build: { rollupOptions: { input: { main: 'index.html', vjezbac: 'vjezbac.html' } } },
   plugins: [
+    // „Мој тренинг“ има свој manifest (почиње на vjezbac.html) — уклања се manifest апликације тренера
+    {
+      name: 'vjezbac-manifest', enforce: 'post',
+      generateBundle: {
+        order: 'post',
+        handler(_, bundle) {
+          const a = bundle['vjezbac.html'];
+          if (a && typeof a.source === 'string') a.source = a.source.replace(/<link rel="manifest" href="\.\/manifest\.webmanifest"[^>]*>/, '');
+        },
+      },
+    },
     VitePWA({
       // 'prompt': нова верзија се НЕ активира сама — корисник потврђује када заврши унос
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['ikona-lf-192.png', 'ikona-lf-512.png'],
+      includeAssets: ['ikona-lf-192.png', 'ikona-lf-512.png', 'vjezbac.webmanifest'],
       manifest: {
         id: './',
         name: 'Тренер – евиденција клијената',
@@ -42,6 +55,9 @@ export default defineConfig({
         // касније верзије и даље чекају потврду корисника (registerType: 'prompt')
         clientsClaim: true,
         navigateFallback: 'index.html',
+        // „Мој тренинг“ се никад не замјењује апликацијом тренера; параметри ?proba и ?v не мијењају страницу
+        navigateFallbackDenylist: [/vjezbac/],
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^proba$/, /^v$/],
       },
     }),
   ],

@@ -2,7 +2,8 @@
 
 ```
 gotovo/
-├─ index.html              улазна страница
+├─ index.html              улазна страница (апликација тренера)
+├─ vjezbac.html            „Мој тренинг“ — апликација за клијента (телефон), src/client/
 ├─ vite.config.js          израда + PWA (manifest, service worker, 'prompt' ажурирање)
 ├─ public/                 иконе (scripts/make-icons.mjs)
 ├─ src/
@@ -31,6 +32,10 @@ gotovo/
 │  │  ├─ progressfig.js    слика тијела (напријед/позади) са напретком по партијама за мјесечни извјештај
 │  │  └─ za.js, za-map.js  анатомски модел Z-Anatomy (public/body/za/*.glb) и веза
 │  │                       енглеских анатомских назива са описима мишића и зонама
+│  ├─ sync/                АУТОМАТСКИ ПРЕНОС (Supabase, шифровано на уређају)
+│  │  ├─ engine.js, auto.js, crypto.js, supabase.js  пренос тренеровог налога
+│  │  └─ share.js          приступ за клијента: дијељење тренинга, потврде и измјене урађеног
+│  ├─ client/              „Мој тренинг“ (main.js, client.css) — само тренинзи клијента
 │  ├─ charts/charts.js     ГРАФИКОНИ (SVG) + табеларни приказ
 │  ├─ io/                  УВОЗ/ИЗВОЗ
 │  │  ├─ backup.js         JSON формат, провјера, спајање, снимци, замјена

@@ -4,7 +4,7 @@
 import Dexie from 'dexie';
 
 export const DB_NAME = 'trener-evidencija';
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** Табеле које се извозе/увозе и синхронизују по стабилном id-у */
 export const SYNC_TABLES = ['clients', 'exercises', 'programs', 'sessions', 'sessionExercises', 'sets', 'options', 'payments', 'findings', 'attachments', 'packages', 'goals', 'recipes', 'mealPlans'];
@@ -63,6 +63,9 @@ export function createDb(name = DB_NAME, opts = {}) {
 
   // Верзија 6: Лаб — сопствени и измијењени рецепти и сопствени седмични планови исхране. Само нове табеле.
   db.version(6).stores({ recipes: 'id, code, updatedAt', mealPlans: 'id, updatedAt' });
+
+  // Верзија 7: приступ за клијента — који запис је послат у везу са клијентом (локално, не извози се).
+  db.version(7).stores({ shareBase: 'key' });
 
   return db;
 }

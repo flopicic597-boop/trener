@@ -48,7 +48,7 @@ export async function render(main, [id]) {
     <section class="card pad stack" id="effort">
       <div class="lbl">Опоравак прије тренинга (1 = лоше, 5 = одлично)</div>
       <div class="fgrid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-        ${[['soreness', 'Бол у мишићима (1 = слаб, 5 = јак)'], ['energy', 'Енергија'], ['stress', 'Стрес (1 = велик, 5 = нема)']].map(([k, l]) => `<div class="field"><span class="small muted">${l}</span><div class="seg">${[1, 2, 3, 4, 5].map((v) => `<button data-rec="${k}" data-v="${v}" class="${s[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div></div>`).join('')}
+        ${[['soreness', 'Бол у мишићима (1 = слаб, 5 = јак)'], ['energy', 'Енергија (1 = слаба, 5 = јака)'], ['stress', 'Стрес (1 = слаб, 5 = јак)']].map(([k, l]) => `<div class="field"><span class="small muted">${l}</span><div class="seg">${[1, 2, 3, 4, 5].map((v) => `<button data-rec="${k}" data-v="${v}" class="${s[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div></div>`).join('')}
       </div>
       <div class="lbl">Напор и трајање (послије тренинга)</div>
       <div class="field"><span class="small muted">Колико је тренинг био тежак (RPE): 1 = веома лако, 10 = максимално</span>

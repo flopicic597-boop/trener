@@ -180,7 +180,7 @@ function extraHtml(sessions, sets, exMap, from, to) {
       <div class="cmp">
         <div class="c"><div class="lbl">Одржано</div><div class="v">${att.pct === null ? '—' : Math.round(att.pct * 100) + ' %'}</div><div class="small muted">${att.done} одржано, ${att.skipped} прескочено</div></div>
         <div class="c"><div class="lbl">Низ седмица без пропуста</div><div class="v">${att.streak}</div><div class="small muted">узастопних седмица са тренингом</div></div>
-        ${[['Бол у мишићима', 0, '1 = слаб, 5 = јак бол'], ['Енергија', 1, '5 = најбоље'], ['Стрес', 2, '5 = нема стреса']].map(([l, i, h]) => `<div class="c"><div class="lbl">${l} (просјек 1–5)</div><div class="v">${rec[i] === null ? '—' : fmtNum(rec[i], 1)}</div><div class="small muted">${h}</div></div>`).join('')}
+        ${[['Бол у мишићима', 0, '1 = слаб, 5 = јак бол'], ['Енергија', 1, '1 = слаба, 5 = јака'], ['Стрес', 2, '1 = слаб, 5 = јак стрес']].map(([l, i, h]) => `<div class="c"><div class="lbl">${l} (просјек 1–5)</div><div class="v">${rec[i] === null ? '—' : fmtNum(rec[i], 1)}</div><div class="small muted">${h}</div></div>`).join('')}
       </div></section>
     ${chartCard('load', 'Седмично оптерећење (RPE × минуте)', barChart(wl.map((p) => ({ label: fmtDate(p.x).slice(0, 6), value: p.y }))), dataTable(['Седмица од', 'Оптерећење'], wl.map((p) => [fmtDate(p.x), p.y])), `<div class="banner ${ac?.level === 'high' ? 'bad' : 'info'} small"><div>${acTxt}</div></div>`)}
     <section class="card pad stack"><h3>Серије по мишићној групи</h3>

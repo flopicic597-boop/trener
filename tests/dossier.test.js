@@ -152,7 +152,7 @@ describe('мјесечни извјештај', () => {
     const w = R.body.find((x) => x.key === 'tezina');
     expect(w.before.value).toBe(80); expect(w.now.value).toBe(78.5); expect(w.verdict).toBe('better');
     expect(R.body.find((x) => x.key === 'struk').before).toBe(null);
-    expect(R.groups[0]).toMatchObject({ name: 'Груди', sets: 3, prs: 1 });
+    expect(R.groups[0]).toMatchObject({ name: 'Груди', sets: 3, prs: 1, sharePct: 100, maxKg: 70 });
     expect(R.groups[0].startPct).toBeCloseTo((84 / 76 - 1) * 100, 5);
     expect(R.history.map((h) => h.done)).toEqual([0, 0, 0, 0, 1, 2]);
   });
@@ -161,13 +161,13 @@ describe('мјесечни извјештај', () => {
 describe('сажетак мјесечног извјештаја', () => {
   it('реченице за клијента, без назива вјежби, правилна множина', async () => {
     const { monthNarrative } = await import('../src/domain/dossier.js');
-    const R = { done: 21, missed: 1, skipped: 1, prs: 3,
+    const R = { done: 21, missed: 1, skipped: 1, prs: 3, setsDone: 100,
       body: [{ key: 'tezina', delta: -4.2 }, { key: 'misici', delta: 0.4 }, { key: 'struk', delta: null }],
-      groups: [{ name: 'Леђа', monthPct: 17.2 }, { name: 'Ноге', monthPct: 5 }, { name: 'Руке', monthPct: -1 }] };
+      groups: [{ name: 'Леђа', sets: 40, sharePct: 40, maxKg: 80 }, { name: 'Ноге', sets: 52, sharePct: 52, maxKg: 120 }, { name: 'Руке', sets: 8, sharePct: 8, maxKg: 12.5 }] };
     const t = monthNarrative(R, 'новембру');
     expect(t[0]).toBe('У новембру сте одрадили 21 тренинг, а пропуштено је 2.');
     expect(t[1]).toBe('Мјерења: тјелесна маса мања за 4,2 kg, скелетни мишићи већи за 0,4 kg.');
-    expect(t[2]).toBe('Снага је порасла у 2 од 3 мишићне партије. Напредак по партијама овог мјесеца: Леђа +17 %, Ноге +5 %, Руке −1 %.');
+    expect(t[2]).toBe('Урађено је 100 серија. Расподјела по мишићним партијама: Ноге 52 % (макс. 120 kg), Леђа 40 % (макс. 80 kg), Руке 8 % (макс. 12,5 kg).');
     expect(t[3]).toBe('Оборена су 3 лична рекорда.');
     expect(monthNarrative({ ...R, done: 0, prs: 0, body: [], groups: [] }, 'јулу')).toEqual(['У јулу није било одржаних тренинга.']);
   });

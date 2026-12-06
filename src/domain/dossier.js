@@ -238,8 +238,9 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
   const groups = new Map();
   for (const e of R.exercises) {
     const cat = exMap.get(e.exerciseId)?.category || 'Остало';
-    const g = groups.get(cat) || { name: cat, sets: 0, prs: 0, m: [], s: [] };
+    const g = groups.get(cat) || { name: cat, sets: 0, prs: 0, m: [], s: [], maxKg: null };
     g.sets += e.sets; if (e.pr) g.prs++;
+    if (e.top && (g.maxKg === null || e.top.kg > g.maxKg)) g.maxKg = e.top.kg;
     if (e.e1 && e.prevE1) g.m.push((e.e1 - e.prevE1) / e.prevE1);
     else if (e.inMonth) { g.m.push((e.inMonth.best - e.inMonth.first) / e.inMonth.first); g.inMonth = true; }
     const o = str.get(e.exerciseId) || {};
@@ -247,7 +248,8 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     if (e.e1 && first && first < month) g.s.push((e.e1 - o[first]) / o[first]);
     groups.set(cat, g);
   }
-  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, prs: g.prs, inMonth: !!g.inMonth, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
+  // sharePct = удио серија партије у свим урађеним серијама мјесеца; maxKg = највећа подигнута килажа
+  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, sharePct: R.setsDone ? (g.sets / R.setsDone) * 100 : null, maxKg: g.maxKg, prs: g.prs, inMonth: !!g.inMonth, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
   // тренинзи по мјесецима (посљедњих 6 закључно са овим)
   R.history = monthList(from, 6).map((k) => ({ ym: k, done: live.filter((x) => x.status === 'done' && ym(x.date) === k).length }));
   // мјерења: посљедња вриједност у мјесецу наспрам посљедње прије мјесеца
@@ -281,13 +283,10 @@ export function monthNarrative(R, monthName) {
   const bs = [body('tezina', 'тјелесна маса', 'kg'), body('mast', 'тјелесна маст', '%'), body('misici', 'скелетни мишићи', 'kg'), body('struk', 'обим струка', 'cm')].filter(Boolean)
     .map((t) => t.replace('скелетни мишићи мања', 'скелетни мишићи мањи').replace('скелетни мишићи већа', 'скелетни мишићи већи').replace('обим струка мања', 'обим струка мањи').replace('обим струка већа', 'обим струка већи'));
   if (bs.length) out.push(`Мјерења: ${bs.join(', ')}.`);
-  const up = R.groups.filter((g) => g.monthPct !== null && g.monthPct > 0.5).sort((a, b) => b.monthPct - a.monthPct);
-  const withData = R.groups.filter((g) => g.monthPct !== null);
-  if (withData.length) {
-    const all = up.length === withData.length;
-    const head = !up.length ? 'Снага је у овом мјесецу задржана на претходном нивоу' : all && up.length > 1 ? 'Снага је порасла у свим мишићним партијама' : `Снага је порасла у ${up.length} од ${withData.length} ${pl(withData.length, 'мишићне партије', 'мишићне партије', 'мишићних партија')}`;
-    const list = [...withData].sort((a, b) => b.monthPct - a.monthPct).map((g) => `${g.name} ${g.monthPct > 0.5 ? '+' + n(g.monthPct, 0) + ' %' : g.monthPct < -0.5 ? '−' + n(g.monthPct, 0) + ' %' : 'без промјене'}`);
-    out.push(`${head}. Напредак по партијама овог мјесеца: ${list.join(', ')}.`);
+  const worked = R.groups.filter((g) => g.sets > 0).sort((a, b) => b.sets - a.sets);
+  if (worked.length && R.setsDone) {
+    const list = worked.map((g) => `${g.name} ${n(g.sharePct, 0)} %${g.maxKg ? ` (макс. ${n(g.maxKg)} kg)` : ''}`);
+    out.push(`${pl(R.setsDone, 'Урађена је', 'Урађене су', 'Урађено је')} ${R.setsDone} ${pl(R.setsDone, 'серија', 'серије', 'серија')}. Расподјела по мишићним партијама: ${list.join(', ')}.`);
   }
   if (R.prs) out.push(`${pl(R.prs, 'Оборен је', 'Оборена су', 'Оборено је')} ${R.prs} ${pl(R.prs, 'лични рекорд', 'лична рекорда', 'личних рекорда')}.`);
   return out;

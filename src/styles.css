@@ -691,6 +691,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .doc-fig .dot{fill:#fff;stroke:#000;stroke-width:2}
 .doc-fig .cat{font:700 21px var(--f-body);fill:#000}
 .doc-fig .pc{font:800 24px var(--f-display);fill:#000}
+.doc-fig .kg{font:600 19px var(--f-body);fill:#333}
 .doc-fig .vt{font:600 18px var(--f-body);fill:#555;letter-spacing:.12em;text-transform:uppercase}
 .doc-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:11.5px;color:var(--muted);margin:6px 0 2px}
 .doc-legend i{display:inline-block;width:14px;height:14px;border:1px solid #888;vertical-align:-3px;margin-right:6px}

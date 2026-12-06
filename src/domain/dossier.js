@@ -258,3 +258,27 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
   return R;
 }
 const isoPrev = (firstOfNext) => addDays(firstOfNext, -1);
+
+/** Кратак сажетак мјесеца у реченицама, за клијента (без назива вјежби) */
+export function monthNarrative(R, monthName) {
+  const out = [];
+  const n = (x, d = 1) => String(Math.round(Math.abs(x) * 10 ** d) / 10 ** d).replace('.', ',');
+  const pl = (k, one, few, many) => (k % 10 === 1 && k % 100 !== 11 ? one : k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14) ? few : many);
+  const tr = (k) => pl(k, 'тренинг', 'тренинга', 'тренинга');
+  const miss = R.missed + R.skipped;
+  if (R.done) out.push(`У ${monthName} сте одрадили ${R.done} ${tr(R.done)}${miss ? `, а пропуштено је ${miss}` : ' без иједног пропуста'}.`);
+  else out.push(`У ${monthName} није било одржаних тренинга.`);
+  const body = (pid, lbl, unit) => {
+    const b = R.body.find((x) => x.key === pid);
+    if (!b || b.delta === null || Math.abs(b.delta) < 0.05) return null;
+    return `${lbl} ${b.delta < 0 ? 'мања' : 'већа'} за ${n(b.delta)} ${unit}`;
+  };
+  const bs = [body('tezina', 'тјелесна маса', 'kg'), body('mast', 'тјелесна маст', '%'), body('misici', 'скелетни мишићи', 'kg'), body('struk', 'обим струка', 'cm')].filter(Boolean)
+    .map((t) => t.replace('скелетни мишићи мања', 'скелетни мишићи мањи').replace('скелетни мишићи већа', 'скелетни мишићи већи').replace('обим струка мања', 'обим струка мањи').replace('обим струка већа', 'обим струка већи'));
+  if (bs.length) out.push(`Мјерења: ${bs.join(', ')}.`);
+  const up = R.groups.filter((g) => g.monthPct !== null && g.monthPct > 0.5).sort((a, b) => b.monthPct - a.monthPct);
+  const withData = R.groups.filter((g) => g.monthPct !== null);
+  if (up.length) out.push(`Снага је порасла у ${up.length === withData.length && up.length > 1 ? 'свим мишићним групама' : up.length === 1 ? 'једној мишићној групи' : up.length + ' ' + pl(up.length, 'мишићној групи', 'мишићне групе', 'мишићних група')} — највише: ${up[0].name} (+${n(up[0].monthPct, 0)} %).`);
+  if (R.prs) out.push(`${pl(R.prs, 'Оборен је', 'Оборена су', 'Оборено је')} ${R.prs} ${pl(R.prs, 'лични рекорд', 'лична рекорда', 'личних рекорда')}.`);
+  return out;
+}

@@ -157,3 +157,18 @@ describe('мјесечни извјештај', () => {
     expect(R.history.map((h) => h.done)).toEqual([0, 0, 0, 0, 1, 2]);
   });
 });
+
+describe('сажетак мјесечног извјештаја', () => {
+  it('реченице за клијента, без назива вјежби, правилна множина', async () => {
+    const { monthNarrative } = await import('../src/domain/dossier.js');
+    const R = { done: 21, missed: 1, skipped: 1, prs: 3,
+      body: [{ key: 'tezina', delta: -4.2 }, { key: 'misici', delta: 0.4 }, { key: 'struk', delta: null }],
+      groups: [{ name: 'Леђа', monthPct: 17.2 }, { name: 'Ноге', monthPct: 5 }, { name: 'Руке', monthPct: -1 }] };
+    const t = monthNarrative(R, 'новембру');
+    expect(t[0]).toBe('У новембру сте одрадили 21 тренинг, а пропуштено је 2.');
+    expect(t[1]).toBe('Мјерења: тјелесна маса мања за 4,2 kg, скелетни мишићи већи за 0,4 kg.');
+    expect(t[2]).toBe('Снага је порасла у 2 мишићне групе — највише: Леђа (+17 %).');
+    expect(t[3]).toBe('Оборена су 3 лична рекорда.');
+    expect(monthNarrative({ ...R, done: 0, prs: 0, body: [], groups: [] }, 'јулу')).toEqual(['У јулу није било одржаних тренинга.']);
+  });
+});

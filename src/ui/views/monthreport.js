@@ -1,8 +1,10 @@
 // Мјесечни извјештај за клијента (PDF): шта је урађено у мјесецу и какав је напредак.
 // „Сачувај као PDF“ користи штампање прегледача.
 import { repo, fullName } from '../core.js';
-import { esc, today, fmtDate, fmtNum, fmtInt, MONTHS_CAP, addMonths, fmtDuration } from '../../lib/util.js';
-import { monthReport, prevMonth } from '../../domain/dossier.js';
+import { esc, today, fmtDate, fmtNum, MONTHS, MONTHS_CAP, addMonths } from '../../lib/util.js';
+import { monthReport, prevMonth, mainKey } from '../../domain/dossier.js';
+import { paramSeries, PARAM } from '../../domain/findings.js';
+import { lineChart, barChart } from '../../charts/charts.js';
 
 const st = { comment: {} };
 const label = (m) => `${MONTHS_CAP[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}.`;
@@ -21,13 +23,14 @@ export async function render(main, [clientId, month]) {
   const ckey = c.id + m;
   const tile = (l, v, sub = '') => `<div class="c"><div class="lbl">${l}</div><div class="v">${v}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div>`;
   const scale = (k) => (R.avg[k] === null ? '—' : fmtNum(R.avg[k], 1));
-  const exName = (id) => esc(exMap.get(id)?.name || '?');
-  const best = (e) => {
-    const ex = exMap.get(e.exerciseId);
-    if (ex?.type === 'time') return e.dur ? fmtDuration(e.dur) : '—';
-    if (e.top) return `${fmtNum(e.top.kg)} kg × ${e.top.reps}`;
-    return e.reps ? `${e.reps} пон.` : '—';
-  };
+  const pct = (v) => (v === null ? '—' : `<b class="${v > 0.5 ? 'up' : v < -0.5 ? 'down' : 'same'}">${sign(v, 0)} %</b>`);
+  // графикони тијела: од почетка до краја мјесеца
+  const series = paramSeries(findings.filter((f) => f.date <= R.to));
+  const bodyCharts = [['tezina', 'Тјелесна маса'], ['mast', 'Тјелесна маст'], ['misici', 'Скелетни мишићи (SMM)'], ['struk', 'Обим струка']].map(([pid, l]) => {
+    const k = mainKey(series, pid); const pts = k ? series.get(k) : [];
+    return pts.length > 1 ? `<div><div class="lbl">${l} (${esc(PARAM[pid].unit)})</div>${lineChart([{ name: l, points: pts.map((p) => ({ x: p.date, y: p.value })) }], { height: 170, label: l })}</div>` : '';
+  }).filter(Boolean);
+  const strGroups = R.groups.filter((g) => g.startPct !== null);
 
   main.innerHTML = `<div class="wrap report">
     <div class="noprint card pad stack">
@@ -47,7 +50,6 @@ export async function render(main, [clientId, month]) {
       <div class="cmp">
         ${tile('Тренинга одржано', R.done, R.missed + R.skipped ? `пропуштено: ${R.missed + R.skipped}` : R.done ? 'без пропуста' : '')}
         ${tile('Урађених серија', R.setsDone || '—')}
-        ${tile('Подигнуто укупно', R.volume ? fmtInt(R.volume) + ' kg' : '—', 'збир kg × понављања')}
         ${R.minutes ? tile('Вријеме тренинга', fmtNum(R.minutes / 60, 1) + ' h') : ''}
         ${tile('Нови рекорди', R.prs || '—', R.prs ? 'оборен ранији најбољи 1RM' : '')}
       </div>
@@ -58,13 +60,18 @@ export async function render(main, [clientId, month]) {
         ${tile('Сан', R.avg.sleep === null ? '—' : fmtNum(R.avg.sleep, 1) + ' h', 'просјек')}
       </div>` : ''}
 
-      ${R.sessions.length ? `<h2>Тренинзи</h2><table class="tbl"><thead><tr><th>Датум</th><th>Тренинг</th><th class="r">Серије</th><th class="r">Подигнуто (kg)</th></tr></thead><tbody>
-        ${R.sessions.map((s) => `<tr><td class="num">${fmtDate(s.date)}</td><td>${esc(s.name)}</td><td class="r num">${s.sets}</td><td class="r num">${s.volume ? fmtInt(s.volume) : '—'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">У овом мјесецу нема одржаних тренинга.</p>'}
+      <div class="lbl" style="margin-top:12px">Одржани тренинзи по мјесецима</div>
+      ${barChart(R.history.map((h) => ({ label: MONTHS[Number(h.ym.slice(5)) - 1].slice(0, 3), value: h.done, cls: h.ym === m ? '' : 'prev' })), { height: 160, label: 'Тренинзи по мјесецима' })}
 
-      ${R.exercises.length ? `<h2>Вјежбе и снага</h2><table class="tbl"><thead><tr><th>Вјежба</th><th class="r">Тренинга</th><th class="r">Серија</th><th class="r">Најбоља серија</th><th class="r">Процијењени 1RM</th><th class="r">Напредак</th></tr></thead><tbody>
-        ${R.exercises.map((e) => `<tr><td>${exName(e.exerciseId)}${e.pr ? ' 🏆' : ''}</td><td class="r num">${e.sessions}</td><td class="r num">${e.sets}</td><td class="r num">${best(e)}</td><td class="r num">${e.e1 ? fmtNum(e.e1, 1) + ' kg' : '—'}</td>
-          <td class="r num">${e.delta === null ? (e.e1 && !e.prevE1 ? '<span class="small muted">први пут</span>' : '—') : `<b class="${e.delta > 0.01 ? 'up' : e.delta < -0.01 ? 'down' : 'same'}">${sign(e.delta)} kg</b>`}</td></tr>`).join('')}</tbody></table>
-        <p class="small muted">Напредак = најбољи процијењени 1RM у мјесецу наспрам најбољег прије овог мјесеца. 🏆 = нови лични рекорд.</p>` : ''}
+      ${R.sessions.length ? `<h2>Тренинзи</h2><table class="tbl"><thead><tr><th>Датум</th><th>Тренинг</th><th class="r">Серије</th></tr></thead><tbody>
+        ${R.sessions.map((s) => `<tr><td class="num">${fmtDate(s.date)}</td><td>${esc(s.name)}</td><td class="r num">${s.sets}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">У овом мјесецу нема одржаних тренинга.</p>'}
+
+      ${R.groups.length ? `<h2>Снага по мишићним групама</h2><table class="tbl"><thead><tr><th>Мишићна група</th><th class="r">Серија у мјесецу</th><th class="r">Напредак у мјесецу</th><th class="r">Од почетка</th><th class="r">Рекорди</th></tr></thead><tbody>
+        ${R.groups.map((g) => `<tr><td>${esc(g.name)}</td><td class="r num">${g.sets}</td><td class="r num">${pct(g.monthPct)}</td><td class="r num">${pct(g.startPct)}</td><td class="r num">${g.prs ? '🏆 ' + g.prs : '—'}</td></tr>`).join('')}</tbody></table>
+        ${strGroups.length ? `<div class="lbl" style="margin-top:12px">Снага од почетка сарадње (%)</div>${barChart(strGroups.map((g) => ({ label: g.name, value: Math.max(0, Math.round(g.startPct)) })), { height: 170, label: 'Напредак снаге по групама' })}` : ''}
+        <p class="small muted">Снага = процијењени максимум (1RM) из најбољих серија. „Напредак у мјесецу“ = наспрам најбољег прије овог мјесеца; „Од почетка“ = наспрам првог мјесеца тренинга. Просјек свих вјежби мишићне групе.</p>` : ''}
+
+      ${bodyCharts.length ? `<h2>Тијело кроз вријеме</h2><div class="grid2">${bodyCharts.join('')}</div>` : ''}
 
       ${R.body.length ? `<h2>Мјерења тијела</h2><table class="tbl"><thead><tr><th>Параметар</th><th class="r">Прије</th><th class="r">Сада</th><th class="r">Промјена</th></tr></thead><tbody>
         ${R.body.map((b) => `<tr><td>${esc(b.name)} <span class="small muted">${esc(b.unit)}</span></td>

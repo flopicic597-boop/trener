@@ -126,7 +126,7 @@ describe('мјесечни извјештај', () => {
     const { monthReport, prevMonth } = await import('../src/domain/dossier.js');
     expect(prevMonth('2026-12-06')).toBe('2026-11');
     expect(prevMonth('2026-01-15')).toBe('2025-12');
-    const exMap = new Map([['bench', { id: 'bench', type: 'load' }]]);
+    const exMap = new Map([['bench', { id: 'bench', type: 'load', category: 'Груди' }]]);
     const sessions = [
       { id: 'a', date: '2026-07-20', status: 'done' },
       { id: 'b', date: '2026-08-05', status: 'done', programName: 'Горњи', energy: 4, soreness: 2, durationMin: 60 },
@@ -152,5 +152,8 @@ describe('мјесечни извјештај', () => {
     const w = R.body.find((x) => x.key === 'tezina');
     expect(w.before.value).toBe(80); expect(w.now.value).toBe(78.5); expect(w.verdict).toBe('better');
     expect(R.body.find((x) => x.key === 'struk').before).toBe(null);
+    expect(R.groups[0]).toMatchObject({ name: 'Груди', sets: 3, prs: 1 });
+    expect(R.groups[0].startPct).toBeCloseTo((84 / 76 - 1) * 100, 5);
+    expect(R.history.map((h) => h.done)).toEqual([0, 0, 0, 0, 1, 2]);
   });
 });

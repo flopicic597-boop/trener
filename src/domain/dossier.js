@@ -229,6 +229,22 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     if (pr) R.prs++;
     return { exerciseId: o.exerciseId, sessions: o.ses.size, sets: o.sets, top: o.top, e1: o.e1, prevE1: prev, delta: o.e1 && prev ? o.e1 - prev : null, pr, reps: o.reps, dur: o.dur };
   }).sort((a, b) => b.sets - a.sets);
+  // мишићне групе (категорија вјежбе): серије, напредак снаге у мјесецу и од почетка (просјек вјежби групе, %)
+  const str = strengthByMonth(sets, byId);
+  const groups = new Map();
+  for (const e of R.exercises) {
+    const cat = exMap.get(e.exerciseId)?.category || 'Остало';
+    const g = groups.get(cat) || { name: cat, sets: 0, prs: 0, m: [], s: [] };
+    g.sets += e.sets; if (e.pr) g.prs++;
+    if (e.e1 && e.prevE1) g.m.push((e.e1 - e.prevE1) / e.prevE1);
+    const o = str.get(e.exerciseId) || {};
+    const first = Object.keys(o).sort()[0];
+    if (e.e1 && first && first < month) g.s.push((e.e1 - o[first]) / o[first]);
+    groups.set(cat, g);
+  }
+  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, prs: g.prs, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
+  // тренинзи по мјесецима (посљедњих 6 закључно са овим)
+  R.history = monthList(from, 6).map((k) => ({ ym: k, done: live.filter((x) => x.status === 'done' && ym(x.date) === k).length }));
   // мјерења: посљедња вриједност у мјесецу наспрам посљедње прије мјесеца
   const series = paramSeries(findings);
   for (const g of dossierRows(findings, { goal })) for (const r of g.rows) {

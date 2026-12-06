@@ -1,0 +1,87 @@
+// Слика тијела за мјесечни извјештај: 3Д анатомски модел (напријед и позади) снимљен у слику,
+// мишићне партије осјенчене нијансама сиве према напретку снаге (тамније = већи напредак),
+// уз положај ознака за сваку партију. Црно-бијело, погодно за штампу без боје.
+import * as THREE from 'three';
+import { loadZA, buildZABody } from './za.js';
+import { ZONE } from '../data/body-zones.js';
+
+export const FIG_CATS = ['Груди', 'Рамена', 'Руке', 'Леђа', 'Кор', 'Ноге'];
+// која партија се означава на којој страни и са које стране тијела (x > 0 = лијева страна клијента)
+const ANCHOR = {
+  front: { 'Груди': 1, 'Рамена': -1, 'Руке': 1, 'Кор': 0, 'Ноге': -1 },
+  back: { 'Леђа': 0, 'Рамена': 1, 'Руке': -1, 'Ноге': 1 },
+};
+
+// врат није дио партије „Рамена“ на слици
+const catOf = (zone) => (zone === 'neck' ? null : (ZONE[zone]?.cats || []).find((c) => FIG_CATS.includes(c)) || null);
+
+/** Нијанса сиве за напредак у %: нема података = врло свијетло, пад = свијетло, раст = тамније. */
+export function shadeFor(pct, max) {
+  if (pct === null || pct === undefined) return '#ececec';
+  if (pct <= 0.5) return '#d6d6d6';
+  const t = Math.min(1, pct / Math.max(1, max));
+  const v = Math.round(200 - t * 110); // 200 → 90
+  return `rgb(${v},${v},${v})`;
+}
+
+/**
+ * pct: { 'Груди': 12.5, ... } (null = нема података). Враћа
+ * { front: { url, anchors: [{ cat, x, y }] }, back: {...}, w, h } — x, y у пикселима слике.
+ */
+export async function renderProgressFigure(pct, { w = 300, h = 560 } = {}) {
+  const za = await loadZA();
+  const body = buildZABody(za, { muscle: '#bbbbbb', bone: '#f3f3f3', fascia: '#ffffff' });
+  body.setLayer('muscle');
+  const max = Math.max(1, ...Object.values(pct).filter((v) => v !== null && v > 0));
+  const byCat = new Map();
+  for (const m of body.pickables.muscle) {
+    const cat = catOf(m.userData.zone);
+    const col = new THREE.Color(cat ? shadeFor(pct[cat] ?? null, max) : '#ececec');
+    m.material.color.copy(col); m.material.emissive.set('#000000'); m.material.emissiveIntensity = 0;
+    m.material.roughness = 0.7;
+    if (cat) { (byCat.get(cat) || byCat.set(cat, []).get(cat)).push(m); }
+  }
+  for (const m of body.pickables.skeleton) { m.material.color.set('#f4f4f4'); m.material.emissive.set('#000000'); }
+
+  const scene = new THREE.Scene();
+  scene.add(body.root);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x999999, 1.7));
+  const key = new THREE.DirectionalLight(0xffffff, 1.3); scene.add(key);
+
+  const box = new THREE.Box3().setFromObject(body.root);
+  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  const halfH = (size.y * 1.03) / 2, halfW = halfH * (w / h);
+  const cam = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.01, 20);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+  renderer.setPixelRatio(2); renderer.setSize(w, h, false);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.setClearColor(0xffffff, 1);
+
+  const shot = (dir) => {
+    const s = dir === 'back' ? -1 : 1;
+    cam.position.set(center.x, center.y, center.z + s * 5); cam.lookAt(center); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    key.position.set(center.x + 1.5 * s, center.y + 2.5, center.z + 3 * s);
+    renderer.render(scene, cam);
+    const url = renderer.domElement.toDataURL('image/png');
+    const anchors = [];
+    for (const [cat, side] of Object.entries(ANCHOR[dir])) {
+      const ms = (byCat.get(cat) || []).filter((m) => {
+        const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
+        const facing = s * (c.z - center.z) > -0.01; // дио окренут камери
+        return facing && (side === 0 || Math.sign(c.x - center.x) === side);
+      });
+      if (!ms.length) continue;
+      const bb = new THREE.Box3(); ms.forEach((m) => bb.expandByObject(m));
+      const p = bb.getCenter(new THREE.Vector3()).project(cam);
+      anchors.push({ cat, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });
+    }
+    return { url, anchors };
+  };
+  try {
+    return { front: shot('front'), back: shot('back'), w, h };
+  } finally {
+    renderer.dispose(); renderer.forceContextLoss?.();
+    body.root.traverse((o) => { if (o.isMesh) o.material?.dispose?.(); });
+  }
+}

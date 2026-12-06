@@ -713,3 +713,17 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   html,body,.app,.main,.wrap,.report{min-height:0!important;height:auto!important;padding-bottom:0!important;margin-bottom:0!important}
   .doc-foot{break-after:avoid}
 }
+
+/* упозорење: вјежбе без мишићне групе */
+.warnbox{border-left:4px solid var(--warn,#d08a2e)}
+.warnbox .chips{margin-top:6px}
+.doc-fig .off{fill:#777;font-weight:600}
+.doc .dt th .doc-hint{display:block;font-weight:500}
+.doc .dt-mg tr.zero td{color:#666}
+.doc .dt-mg tr.zero td b{font-weight:600;color:#666}
+.doc .dt-cardio td .doc-hint{display:block}
+@media print{
+  .doc .dt-mg td,.doc .dt-mg th{padding:2px 6px;font-size:12px}
+  .doc .dt-mg th{font-size:9.5px}
+  .doc-foot{break-before:avoid}
+}

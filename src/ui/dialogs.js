@@ -2,7 +2,7 @@
 import { repo, openModal, closeModal, toast, katStyle, fullName } from './core.js';
 import { esc, normSearch, today, isValidDate, isValidTime } from '../lib/util.js';
 import { TYPE_LABEL, TYPE_SHORT } from '../data/exercises-seed.js';
-import { MUSCLE_GROUPS, muscleOf, guessMuscle, BUILTIN_MUSCLE } from '../data/muscle-groups.js';
+import { MUSCLE_GROUPS, muscleOf, guessMuscle, BUILTIN_MUSCLE, secondaryOf } from '../data/muscle-groups.js';
 
 /** Избор вјежбе додиром. onPick(exercise) */
 export async function pickExercise(onPick, { title = 'Изабери вјежбу' } = {}) {
@@ -42,22 +42,27 @@ export async function exerciseForm(ex, onSaved, presetName = '') {
   const opts = await repo.getOptions();
   const e = ex || { name: presetName, category: opts.categories[0], type: 'load', note: '' };
   const autoMg = ex ? (BUILTIN_MUSCLE[ex.id] || guessMuscle(ex.name, ex.category)) : null;
+  const sec = ex ? secondaryOf(ex) : [];
   const m = openModal({
     title: ex ? 'Измјена вјежбе' : 'Нова вјежба',
     body: `<form class="fgrid" id="ef">
       <div class="field full"><label for="en">Назив *</label><input id="en" class="inp" name="name" value="${esc(e.name)}" autofocus autocomplete="off"></div>
       <div class="field"><label for="ek">Категорија</label><select id="ek" class="inp" name="category">${opts.categories.map((k) => `<option ${k === e.category ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
       <div class="field"><label for="em">Мишићна група</label><select id="em" class="inp" name="muscle"><option value="">Аутоматски${autoMg ? ' (' + esc(autoMg) + ')' : ''}</option>${MUSCLE_GROUPS.map((k) => `<option ${k === e.muscle ? 'selected' : ''}>${esc(k)}</option>`).join('')}<option value="-" ${e.muscle === '-' ? 'selected' : ''}>Без групе (кардио, мобилност)</option></select></div>
+      <div class="field full"><label>Помоћне мишићне групе <span class="muted small">(серија се рачуна и њима, као пола серије)</span></label><div class="chips" id="em2">${MUSCLE_GROUPS.map((k) => `<label class="chip"><input type="checkbox" value="${esc(k)}" ${sec.includes(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div></div>
       <div class="field"><label>Како се мјери</label><div class="seg" id="et">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button type="button" data-t="${k}" class="${k === e.type ? 'on' : ''}">${v}</button>`).join('')}</div></div>
       <p class="small muted full">„Спољно оптерећење“: уносе се понављања и килограми, рачуна се обим. „Сопствена тежина“: понављања (килограми само као додатак, не рачуна се обим). „Трајање“: уноси се вријеме умјесто понављања.</p>
       <div class="field full"><label for="eno">Напомена</label><input id="eno" class="inp" name="note" value="${esc(e.note || '')}"></div>
       <p class="err full" id="eerr"></p></form>`,
     foot: `<button class="btn" data-close>Одустани</button><button class="btn primary" id="esave">Сачувај</button>`,
   });
-  let type = e.type;
+  let type = e.type, secTouched = false;
+  m.querySelectorAll('#em2 input').forEach((c) => (c.onchange = () => { secTouched = true; }));
   m.querySelectorAll('#et button').forEach((b) => (b.onclick = () => { type = b.dataset.t; m.querySelectorAll('#et button').forEach((x) => x.classList.toggle('on', x === b)); }));
   const submit = async () => {
     const fd = Object.fromEntries(new FormData(m.querySelector('#ef')));
+    // помоћне групе се памте само кад их тренер мијења (иначе остају аутоматске)
+    if (secTouched) fd.muscles2 = [...m.querySelectorAll('#em2 input:checked')].map((c) => c.value).filter((g) => g !== fd.muscle);
     try {
       const saved = await repo.saveExercise({ ...(ex ? { id: ex.id } : {}), ...fd, type });
       closeModal(); toast('Вјежба је сачувана.'); onSaved?.(saved);

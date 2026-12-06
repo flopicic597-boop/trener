@@ -6,7 +6,7 @@ import { TYPE_SHORT } from '../../data/exercises-seed.js';
 import { pickExercise, scheduleDialog } from '../dialogs.js';
 import { exerciseBests, suggestKg } from '../../domain/assessment.js';
 import { bestText, zoneHelp, fmtMin } from './session.js';
-import { isCardio, muscleOf, groupOf } from '../../data/muscle-groups.js';
+import { isCardio, muscleOf, groupOf, secondaryOf, needsMuscle } from '../../data/muscle-groups.js';
 import { ZONES } from '../../domain/cardio.js';
 import { PROGRAM_LIBRARY, LIB_CATEGORIES, dayToItems, planNote } from '../../data/program-library.js';
 
@@ -71,17 +71,22 @@ export async function renderEditor(main, [id]) {
 
   // преглед серија по мишићним групама и кардија у програму
   const groupSummary = () => {
-    const g = new Map(); let cardioMin = 0, cardioN = 0;
+    const g = new Map(), h = new Map(), unk = new Set(); let cardioMin = 0, cardioN = 0;
     for (const it of P.items) {
       const ex = exMap.get(it.exerciseId); if (!ex) continue;
       if (isCardio(ex)) { cardioN++; cardioMin += it.sets.reduce((a, s) => a + (s.durationSec > 0 ? s.durationSec : 0), 0) / 60; continue; }
       if (ex.category === 'Мобилност') continue;
       const k = groupOf(ex); g.set(k, (g.get(k) || 0) + it.sets.length);
+      for (const s2 of secondaryOf(ex)) h.set(s2, (h.get(s2) || 0) + it.sets.length);
+      if (needsMuscle(ex)) unk.add(ex.name);
     }
     if (!g.size && !cardioN) return '';
     const rows = [...g.entries()].sort((a, b) => b[1] - a[1]);
+    const sec = [...h.entries()].sort((a, b) => b[1] - a[1]);
     return `<section class="card pad stack"><h3>Преглед програма по мишићним групама</h3>
       ${rows.length ? `<div class="chips">${rows.map(([k, n]) => `<span class="chip"><b>${esc(k)}</b>&nbsp;${n} ${n === 1 ? 'серија' : n < 5 ? 'серије' : 'серија'}</span>`).join('')}</div>` : ''}
+      ${sec.length ? `<p class="small muted">Као помоћна група (рачуна се ½): ${sec.map(([k, n]) => `${esc(k)} ${n}`).join(' · ')}</p>` : ''}
+      ${unk.size ? `<p class="small"><span class="chip bad">без мишићне групе</span> ${[...unk].map(esc).join(', ')} — <a href="#/biblioteka/bez-grupe">изаберите групу у библиотеци</a></p>` : ''}
       ${cardioN ? `<p class="small">Кардио: ${cardioN} ${cardioN === 1 ? 'вјежба' : 'вјежбе'}, укупно ${fmtNum(cardioMin, 0)} мин.</p>` : ''}</section>`;
   };
 

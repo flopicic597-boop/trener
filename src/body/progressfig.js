@@ -70,12 +70,13 @@ export async function renderProgressFigure(pct, { w = 300, h = 560, sets = {} } 
     const url = renderer.domElement.toDataURL('image/png');
     const anchors = [];
     for (const [cat, side] of Object.entries(ANCHOR[dir])) {
-      const ms = (byCat.get(cat) || []).filter((m) => {
-        const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
-        const facing = s * (c.z - center.z) > -0.01; // дио окренут камери
-        return facing && (side === 0 || Math.sign(c.x - center.x) === side);
-      });
-      if (!ms.length) continue;
+      // дијелови групе на изабраној страни тијела; од њих онај дио који је ближи камери
+      // (руке и рамена су често иза средишта трупа, па се поређење ради унутар саме групе)
+      const onSide = (byCat.get(cat) || []).map((m) => ({ m, c: new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()) }))
+        .filter(({ c }) => side === 0 || Math.sign(c.x - center.x) === side);
+      if (!onSide.length) continue;
+      const zs = onSide.map(({ c }) => s * c.z), mid = (Math.min(...zs) + Math.max(...zs)) / 2;
+      const ms = onSide.filter(({ c }) => s * c.z >= mid - 1e-6).map(({ m }) => m);
       const bb = new THREE.Box3(); ms.forEach((m) => bb.expandByObject(m));
       const p = bb.getCenter(new THREE.Vector3()).project(cam);
       anchors.push({ cat, x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h });

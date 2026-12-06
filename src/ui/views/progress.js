@@ -171,7 +171,7 @@ function extraHtml(sessions, sets, exMap, from, to, client = null) {
   const ac = acwr(sessions, day > to ? to : day);
   const wl = weeklyLoad(sessions.filter((x) => x.date >= from && x.date <= to));
   const att = attendance(sessions, from, to, day);
-  const cats = Object.entries(setsByMuscle(sets, exMap, sesById, from, to)).sort((a, b) => b[1] - a[1]);
+  const cats = Object.entries(setsByMuscle(sets, exMap, sesById, from, to, { secondary: true })).sort((a, b) => b[1] - a[1]);
   const totalSets = cats.reduce((a, [, n]) => a + n, 0);
   const weeks = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 864e5 / 7));
   const rec = ['soreness', 'energy', 'stress'].map((k) => { const v = sessions.filter((x) => x.date >= from && x.date <= to && typeof x[k] === 'number').map((x) => x[k]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
@@ -187,8 +187,8 @@ function extraHtml(sessions, sets, exMap, from, to, client = null) {
       </div></section>
     ${chartCard('load', 'Седмично оптерећење (RPE × минуте)', barChart(wl.map((p) => ({ label: fmtDate(p.x).slice(0, 6), value: p.y }))), dataTable(['Седмица од', 'Оптерећење'], wl.map((p) => [fmtDate(p.x), p.y])), `<div class="banner ${ac?.level === 'high' ? 'bad' : 'info'} small"><div>${acTxt}</div></div>`)}
     <section class="card pad stack"><h3>Серије по мишићној групи</h3>
-      ${cats.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Мишићна група</th><th class="r">Завршених серија</th><th class="r">Удио</th><th class="r">Просјечно седмично</th></tr></thead><tbody>
-        ${cats.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="r num">${n}</td><td class="r num">${fmtNum((n / totalSets) * 100, 0)} %</td><td class="r num">${fmtNum(n / weeks, 1)}</td></tr>`).join('')}</tbody></table></div>
+      ${cats.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Мишићна група</th><th class="r">Серије (помоћна ½)</th><th class="r">Удио</th><th class="r">Просјечно седмично</th></tr></thead><tbody>
+        ${cats.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="r num">${fmtNum(n, n % 1 ? 1 : 0)}</td><td class="r num">${fmtNum((n / totalSets) * 100, 0)} %</td><td class="r num">${fmtNum(n / weeks, 1)}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">Велика разлика између група (нпр. много груди, мало леђа) указује на неравнотежу у програму.</p>` : NO_DATA}</section>
     ${cardioHtml(sessions, sets, exMap, from, to, client)}
     <section class="card pad stack"><h3>Лични рекорди (свих времена)</h3>

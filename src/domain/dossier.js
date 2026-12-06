@@ -2,7 +2,7 @@
 // по мјесецима; мјесечни напредак (тренинзи, обим, тијело, снага). Чисте функције — без базе.
 import { PARAM, PARAMS, paramSeries, judge, goalDir } from './findings.js';
 import { e1rm } from './assessment.js';
-import { groupOf, isCardio, isMobility } from '../data/muscle-groups.js';
+import { groupOf, isCardio, isMobility, MUSCLE_GROUPS, secondaryOf, needsMuscle } from '../data/muscle-groups.js';
 import { cardioSummary } from './cardio.js';
 import { addMonths, addDays, monthStart, normSearch } from '../lib/util.js';
 
@@ -235,14 +235,20 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     const inMonth = days.length > 1 ? { first: o.day.get(days[0]), best: Math.max(...days.slice(1).map((d) => o.day.get(d))) } : null;
     return { exerciseId: o.exerciseId, sessions: o.ses.size, sets: o.sets, top: o.top, e1: o.e1, prevE1: prev, delta: o.e1 && prev ? o.e1 - prev : null, pr, reps: o.reps, dur: o.dur, inMonth };
   }).sort((a, b) => b.sets - a.sets);
-  // мишићне групе (предње раме, бицепс, глутеус…; без кардија и мобилности): серије, удио, макс. kg, напредак снаге
+  // мишићне групе (предње раме, бицепс, глутеус…; без кардија и мобилности): серије, удио, макс. kg, напредак снаге.
+  // Серија се рачуна 1 главној групи вјежбе и 0,5 свакој помоћној (нпр. потисак са клупе: груди 1, трицепс и предње раме по 0,5).
+  // Увијек су наведене све мишићне групе (и оне без рада); вјежбе без мишићне групе иду под своју категорију.
   const str = strengthByMonth(sets, byId);
-  const groups = new Map();
+  const blank = (name) => ({ name, sets: 0, secSets: 0, prs: 0, m: [], s: [], maxKg: null });
+  const groups = new Map(MUSCLE_GROUPS.map((g) => [g, blank(g)]));
+  R.unclassified = [];
   for (const e of R.exercises) {
     const ex = exMap.get(e.exerciseId);
-    if (isCardio(ex) || isMobility(ex)) continue;
+    if (!ex || isCardio(ex) || isMobility(ex)) continue;
     const cat = groupOf(ex);
-    const g = groups.get(cat) || { name: cat, sets: 0, prs: 0, m: [], s: [], maxKg: null };
+    if (needsMuscle(ex)) R.unclassified.push({ exerciseId: e.exerciseId, name: ex.name, category: ex.category, sets: e.sets });
+    for (const sg of secondaryOf(ex)) { const h = groups.get(sg) || blank(sg); h.secSets += e.sets; groups.set(sg, h); }
+    const g = groups.get(cat) || blank(cat);
     g.sets += e.sets; if (e.pr) g.prs++;
     if (e.top && (g.maxKg === null || e.top.kg > g.maxKg)) g.maxKg = e.top.kg;
     if (e.e1 && e.prevE1) g.m.push((e.e1 - e.prevE1) / e.prevE1);
@@ -252,9 +258,13 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     if (e.e1 && first && first < month) g.s.push((e.e1 - o[first]) / o[first]);
     groups.set(cat, g);
   }
-  // sharePct = удио серија партије у свим урађеним серијама мјесеца; maxKg = највећа подигнута килажа
+  // work = серије главне групе + 0,5 × серије у којима је група помоћна; sharePct = удио у укупном раду мјесеца (збир 100 %);
+  // maxKg = највећа килажа у вјежбама којима је то главна група
   R.strengthSets = [...groups.values()].reduce((a, g) => a + g.sets, 0);
-  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, sharePct: R.strengthSets ? (g.sets / R.strengthSets) * 100 : null, maxKg: g.maxKg, prs: g.prs, inMonth: !!g.inMonth, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
+  const work = (g) => g.sets + 0.5 * g.secSets;
+  const totalWork = [...groups.values()].reduce((a, g) => a + work(g), 0);
+  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, secSets: g.secSets, work: work(g), sharePct: totalWork ? (work(g) / totalWork) * 100 : null, maxKg: g.maxKg, prs: g.prs, inMonth: !!g.inMonth, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null, unclassified: !MUSCLE_GROUPS.includes(g.name) }))
+    .filter((g) => !g.unclassified || g.work > 0);
   // кардио у мјесецу и у претходном мјесецу (за поређење)
   R.cardio = cardioSummary({ sets, sessions, exMap, from, to: R.to, hrmax });
   const pFrom = addMonths(from, -1);
@@ -292,10 +302,12 @@ export function monthNarrative(R, monthName) {
   const bs = [body('tezina', 'тјелесна маса', 'kg'), body('mast', 'тјелесна маст', '%'), body('misici', 'скелетни мишићи', 'kg'), body('struk', 'обим струка', 'cm')].filter(Boolean)
     .map((t) => t.replace('скелетни мишићи мања', 'скелетни мишићи мањи').replace('скелетни мишићи већа', 'скелетни мишићи већи').replace('обим струка мања', 'обим струка мањи').replace('обим струка већа', 'обим струка већи'));
   if (bs.length) out.push(`Мјерења: ${bs.join(', ')}.`);
-  const worked = R.groups.filter((g) => g.sets > 0).sort((a, b) => b.sets - a.sets);
+  const worked = R.groups.filter((g) => (g.work ?? g.sets) > 0).sort((a, b) => (b.work ?? b.sets) - (a.work ?? a.sets));
   if (worked.length && R.strengthSets) {
     const list = worked.map((g) => `${g.name} ${n(g.sharePct, 0)} %${g.maxKg ? ` (макс. ${n(g.maxKg)} kg)` : ''}`);
     out.push(`${pl(R.strengthSets, 'Урађена је', 'Урађене су', 'Урађено је')} ${R.strengthSets} ${pl(R.strengthSets, 'серија', 'серије', 'серија')} вјежби снаге. Расподјела по мишићним групама: ${list.join(', ')}.`);
+    const idle = R.groups.filter((g) => !g.unclassified && !(g.work ?? g.sets)).map((g) => g.name);
+    if (idle.length) out.push(`Без рада у овом мјесецу: ${idle.join(', ')}.`);
   }
   const C = R.cardio;
   if (C && C.minutes) {

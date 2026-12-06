@@ -2,7 +2,7 @@
 // пулсне зоне, процијењени 1RM, оптерећење тренинга и присуство.
 // Све вриједности су ПРОЦЈЕНЕ по објављеним формулама; у апликацији су тако и означене.
 import { isValidDate, parseDate, addDays, weekStart, daysBetween } from '../lib/util.js';
-import { groupOf, isCardio, isMobility } from '../data/muscle-groups.js';
+import { groupOf, isCardio, isMobility, secondaryOf } from '../data/muscle-groups.js';
 
 /* ------------------------------------------------------------------ */
 /* Узраст                                                               */
@@ -221,8 +221,11 @@ export function setsByCategory(sets, exMap, sessionsById, from, to) {
   }
   return out;
 }
-/** Број завршених серија по мишићној групи (без кардија и мобилности): {група: број} */
-export function setsByMuscle(sets, exMap, sessionsById, from, to) {
+/**
+ * Број завршених серија по мишићној групи (без кардија и мобилности): {група: број}.
+ * Са { secondary: true } помоћне групе вјежбе добијају по 0,5 серије.
+ */
+export function setsByMuscle(sets, exMap, sessionsById, from, to, { secondary = false } = {}) {
   const out = {};
   for (const s of sets) {
     if (s.done !== 1 || s.deleted) continue;
@@ -232,6 +235,7 @@ export function setsByMuscle(sets, exMap, sessionsById, from, to) {
     if (isCardio(ex) || isMobility(ex)) continue;
     const g = groupOf(ex);
     out[g] = (out[g] || 0) + 1;
+    if (secondary) for (const h of secondaryOf(ex)) out[h] = (out[h] || 0) + 0.5;
   }
   return out;
 }

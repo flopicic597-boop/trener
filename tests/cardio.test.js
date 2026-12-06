@@ -70,3 +70,60 @@ describe('кардио', () => {
     expect(C.byEx[0]).toMatchObject({ exerciseId: 't', sets: 2, minutes: 30 });
   });
 });
+
+describe('помоћне мишићне групе и све групе у извјештају', () => {
+  it('потисак са клупе: груди 1, трицепс и предње раме по ½; све групе су наведене', async () => {
+    const { monthReport, monthNarrative } = await import('../src/domain/dossier.js');
+    const { MUSCLE_GROUPS, secondaryOf, groupWork } = await import('../src/data/muscle-groups.js');
+    expect(secondaryOf({ id: 'ex-e3', name: 'Потисак са равне клупе', category: 'Груди' })).toEqual(['Предње раме', 'Трицепс']);
+    expect(secondaryOf({ id: 'ex-e3', name: 'x', category: 'Груди', muscles2: ['Трицепс'] })).toEqual(['Трицепс']);
+    expect(groupWork({ id: 'ex-e10', name: 'Бицепс прегиб', category: 'Руке' })).toEqual([{ group: 'Бицепс', w: 1, primary: true }]);
+    const exMap = new Map([['ex-e3', { id: 'ex-e3', name: 'Потисак са равне клупе', category: 'Груди', type: 'load' }], ['ex-e10', { id: 'ex-e10', name: 'Бицепс прегиб', category: 'Руке', type: 'load' }]]);
+    const sessions = [{ id: 'a', date: '2026-11-03', status: 'done' }];
+    const S = (id, exerciseId, kg) => ({ id, sessionId: 'a', exerciseId, reps: 8, weightKg: kg, done: 1, deleted: 0 });
+    const sets = [S('1', 'ex-e3', 60), S('2', 'ex-e3', 70), S('3', 'ex-e10', 12), S('4', 'ex-e10', 12)];
+    const R = monthReport({ findings: [], sessions, sets, exMap, month: '2026-11', goal: '', today: '2026-12-06' });
+    expect(R.groups.map((g) => g.name)).toEqual(MUSCLE_GROUPS);
+    const G = (n) => R.groups.find((g) => g.name === n);
+    expect(G('Груди')).toMatchObject({ sets: 2, secSets: 0, work: 2, maxKg: 70 });
+    expect(G('Трицепс')).toMatchObject({ sets: 0, secSets: 2, work: 1, maxKg: null });
+    expect(G('Листови')).toMatchObject({ sets: 0, work: 0 });
+    expect(R.strengthSets).toBe(4);
+    expect(G('Груди').sharePct).toBeCloseTo((2 / 6) * 100, 5); // укупан рад 2 + 2 + 1 + 1
+    expect(R.groups.reduce((a, g) => a + (g.sharePct || 0), 0)).toBeCloseTo(100, 5);
+    const t = monthNarrative(R, 'новембру');
+    expect(t.find((x) => x.startsWith('Без рада'))).toContain('Листови');
+  });
+  it('вјежба без мишићне групе се рачуна по категорији и пријављује', async () => {
+    const { monthReport } = await import('../src/domain/dossier.js');
+    const { needsMuscle, guessMuscle } = await import('../src/data/muscle-groups.js');
+    expect(guessMuscle('Нешто на справи за ноге', 'Ноге')).toBe(null);
+    expect(guessMuscle('Сајла кикбек за кук', 'Ноге')).toBe('Глутеус');
+    expect(guessMuscle('Бочно подизање', 'Рамена')).toBe('Средње раме');
+    expect(guessMuscle('Справа за леђа', 'Леђа')).toBe('Леђа');
+    const ex = { id: 'z', name: 'Нешто на справи', category: 'Ноге', type: 'load' };
+    expect(needsMuscle(ex)).toBe(true);
+    const R = monthReport({ findings: [], sessions: [{ id: 'a', date: '2026-11-03', status: 'done' }], sets: [{ id: '1', sessionId: 'a', exerciseId: 'z', reps: 10, weightKg: 50, done: 1, deleted: 0 }], exMap: new Map([['z', ex]]), month: '2026-11', goal: '', today: '2026-12-06' });
+    expect(R.unclassified).toEqual([{ exerciseId: 'z', name: 'Нешто на справи', category: 'Ноге', sets: 1 }]);
+    expect(R.groups.at(-1)).toMatchObject({ name: 'Ноге', unclassified: true, sharePct: 100 });
+  });
+});
+
+describe('кардио по врсти: брзина и темпо', () => {
+  it('брзина из серија са временом и удаљеношћу', async () => {
+    const { cardioSummary, fmtPace } = await import('../src/domain/cardio.js');
+    const exMap = new Map([['run', { id: 'run', category: 'Кардио' }], ['bike', { id: 'bike', category: 'Кардио' }]]);
+    const sessions = [{ id: 'a', date: '2026-11-03', status: 'done' }, { id: 'b', date: '2026-11-10', status: 'done' }];
+    const sets = [
+      { sessionId: 'a', exerciseId: 'run', done: 1, durationSec: 1800, distanceKm: 5 },
+      { sessionId: 'b', exerciseId: 'run', done: 1, durationSec: 1800, distanceKm: 6 },
+      { sessionId: 'b', exerciseId: 'bike', done: 1, durationSec: 1200 },
+    ];
+    const C = cardioSummary({ sets, sessions, exMap, from: '2026-11-01', to: '2026-11-30' });
+    const run = C.byEx.find((b) => b.exerciseId === 'run'), bike = C.byEx.find((b) => b.exerciseId === 'bike');
+    expect(run).toMatchObject({ sessions: 2, minutes: 60, km: 11, speedKmh: 11 });
+    expect(fmtPace(run.paceMinKm)).toBe('5:27');
+    expect(bike).toMatchObject({ sessions: 1, minutes: 20, speedKmh: null, paceMinKm: null });
+    expect(fmtPace(null)).toBe('—');
+  });
+});

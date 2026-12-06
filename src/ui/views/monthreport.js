@@ -50,7 +50,8 @@ export async function render(main, [clientId, month]) {
   const arrow = (v) => (v === null || v === undefined ? '' : v > 0.5 ? '▲ ' : v < -0.5 ? '▼ ' : '= ');
   const grp = R.groups.filter((g) => g.sets || g.monthPct !== null);
   const figPct = Object.fromEntries(FIG_CATS.map((k) => [k, R.groups.find((g) => g.name === k)?.monthPct ?? null]));
-  const hasFig = Object.values(figPct).some((v) => v !== null);
+  const figSets = Object.fromEntries(FIG_CATS.map((k) => [k, R.groups.find((g) => g.name === k)?.sets || 0]));
+  const hasFig = FIG_CATS.some((k) => figSets[k] > 0 || figPct[k] !== null);
   const figMax = Math.max(1, ...Object.values(figPct).filter((v) => v !== null && v > 0));
 
   const self = [['energy', 'Енергија', '1 слаба – 5 јака'], ['soreness', 'Бол у мишићима', '1 слаб – 5 јак'], ['stress', 'Стрес', '1 слаб – 5 јак']].filter(([k]) => R.avg[k] !== null);
@@ -89,13 +90,13 @@ export async function render(main, [clientId, month]) {
 
       ${hasFig ? `<section class="doc-sec doc-fig-sec"><h2>Напредак по мишићним партијама</h2>
         <div class="doc-fig" id="docfig"><p class="doc-note">Учитавам 3Д модел тијела…</p></div>
-        <div class="doc-legend"><span><i style="background:${shadeFor(figMax, figMax)}"></i>већи напредак</span><span><i style="background:${shadeFor(figMax / 3, figMax)}"></i>мањи напредак</span><span><i style="background:${shadeFor(0, figMax)}"></i>без напретка</span><span><i style="background:${shadeFor(null, figMax)}"></i>без вјежби у мјесецу</span></div>
-        <p class="doc-note">Проценат = промјена снаге у овом мјесецу у односу на најбоље резултате прије њега (процијењени максимум за једно понављање, просјек вјежби партије).</p></section>` : ''}
+        <div class="doc-legend"><span><i style="background:${shadeFor(figMax, figMax)}"></i>већи напредак</span><span><i style="background:${shadeFor(figMax / 3, figMax)}"></i>мањи напредак</span><span><i style="background:${shadeFor(0, figMax)}"></i>без напретка / без поређења</span><span><i style="background:${shadeFor(null, figMax)}"></i>без вјежби у мјесецу</span></div>
+        <p class="doc-note">Проценат = промјена снаге у овом мјесецу у односу на најбоље резултате прије њега; ако раније није било резултата, у односу на први тренинг у мјесецу (процијењени максимум за једно понављање, просјек вјежби партије).${R.groups.some((g) => g.inMonth) ? ' Партије означене са * поређене су унутар мјесеца.' : ''}</p></section>` : ''}
 
       <section class="doc-sec"><h2>Процјена</h2>
         <div class="doc-two">
           <div>${grp.length ? `<table class="dt"><thead><tr><th>Мишићна партија</th><th class="n">Серије</th><th class="n">Овај мјесец</th><th class="n">Од почетка</th><th class="n">Рекорди</th></tr></thead><tbody>
-            ${grp.map((g) => `<tr><td><b>${esc(g.name)}</b></td><td class="n">${g.sets}</td><td class="n ${g.monthPct > 0.5 ? 'good' : g.monthPct < -0.5 ? 'bad' : ''}">${arrow(g.monthPct)}${pctTxt(g.monthPct)}</td><td class="n">${pctTxt(g.startPct)}</td><td class="n">${g.prs ? '★ ' + g.prs : '—'}</td></tr>`).join('')}
+            ${grp.map((g) => `<tr><td><b>${esc(g.name)}</b>${g.inMonth ? " *" : ""}</td><td class="n">${g.sets}</td><td class="n ${g.monthPct > 0.5 ? 'good' : g.monthPct < -0.5 ? 'bad' : ''}">${arrow(g.monthPct)}${pctTxt(g.monthPct)}</td><td class="n">${pctTxt(g.startPct)}</td><td class="n">${g.prs ? '★ ' + g.prs : '—'}</td></tr>`).join('')}
             <tr class="tot"><td>Укупно</td><td class="n"><b>${R.setsDone || 0}</b></td><td colspan="3"></td></tr></tbody></table>
             <p class="doc-note">▲ напредак · ▼ пад · = без промјене. Серије = урађене серије у мјесецу.</p>` : '<p class="doc-note">У овом мјесецу нема урађених серија.</p>'}</div>
           <div>${self.length || R.avg.sleep !== null ? `<table class="dt"><tbody>${self.map(([k, l, h]) => `<tr><td>${l} <span class="doc-hint">${h}</span></td><td class="n"><b>${fmtNum(R.avg[k], 1)}</b> / 5</td></tr>`).join('')}${R.avg.sleep !== null ? `<tr><td>Сан <span class="doc-hint">просјек по ноћи</span></td><td class="n"><b>${fmtNum(R.avg.sleep, 1)}</b> h</td></tr>` : ''}</tbody></table>` : '<p class="doc-note">Нема унесених оцјена енергије, бола, стреса и сна.</p>'}
@@ -108,18 +109,18 @@ export async function render(main, [clientId, month]) {
       <footer class="doc-foot">Процјене (максимум снаге, % масти) израчунате су по стандардним формулама и служе за праћење напретка. Извјештај није медицински налаз.${hasFig ? ' 3Д модел: Z-Anatomy (CC BY-SA 4.0).' : ''} · Израђено ${fmtDate(day)}</footer>
     </article></div>`;
 
-  if (hasFig) drawFigure(main.querySelector('#docfig'), figPct);
+  const figReady = hasFig ? drawFigure(main.querySelector('#docfig'), figPct, figSets) : Promise.resolve();
   main.querySelectorAll('[data-m]').forEach((b) => (b.onclick = () => go(Number(b.dataset.m))));
   const cm = main.querySelector('#cm');
   cm.oninput = () => { st.comment[ckey] = cm.value; main.querySelector('#cmout').innerHTML = cm.value.trim() ? `<h2>Коментар тренера</h2><p>${esc(cm.value).replace(/\n/g, '<br>')}</p>` : ''; };
-  main.querySelector('#print').onclick = () => { const t = document.title; document.title = `Mjesecni izvjestaj ${c.firstName} ${c.lastName} ${m}`; window.print(); setTimeout(() => { document.title = t; }, 1000); };
+  main.querySelector('#print').onclick = async () => { const pb = main.querySelector('#print'); pb.disabled = true; pb.textContent = 'Припремам слику тијела…'; await figReady; pb.disabled = false; pb.textContent = 'Сачувај као PDF / Штампај'; const t = document.title; document.title = `Mjesecni izvjestaj ${c.firstName} ${c.lastName} ${m}`; window.print(); setTimeout(() => { document.title = t; }, 1000); };
 }
 
 // 3Д слика тијела (напријед/позади) са ознакама процента по партији
-async function drawFigure(box, pct) {
+async function drawFigure(box, pct, sets = {}) {
   try {
     const { renderProgressFigure } = await import('../../body/progressfig.js');
-    const F = await renderProgressFigure(pct, { w: 280, h: 500 });
+    const F = await renderProgressFigure(pct, { w: 280, h: 500, sets });
     if (!box.isConnected) return;
     const M = 190, W = F.w + 2 * M, H = F.h;
     const view = (v, title) => {
@@ -130,7 +131,7 @@ async function drawFigure(box, pct) {
         arr.sort((p, q) => p.y - q.y); let last = -1e9;
         for (const a of arr) {
           const y = Math.max(a.y, last + 64); last = y;
-          const v2 = pct[a.cat]; const t = v2 === null ? 'без вјежби' : (v2 > 0.5 ? '▲ ' : v2 < -0.5 ? '▼ ' : '= ') + sign(Math.abs(v2) < 0.5 ? 0 : v2, 0) + ' %';
+          const v2 = pct[a.cat]; const t = v2 === null ? (sets[a.cat] ? sets[a.cat] + ' серија' : 'без вјежби') : (Math.abs(v2) < 0.5 ? '= 0 %' : (v2 > 0 ? '▲ ' : '▼ ') + sign(v2, 0) + ' %');
           const tx = k === 'L' ? M - 12 : M + F.w + 12, anc = k === 'L' ? 'end' : 'start';
           out.push(`<line x1="${M + a.x}" y1="${a.y}" x2="${k === 'L' ? M - 6 : M + F.w + 6}" y2="${y - 6}" class="ld"/><circle cx="${M + a.x}" cy="${a.y}" r="4" class="dot"/>
             <text x="${tx}" y="${y - 10}" text-anchor="${anc}" class="cat">${a.cat}</text><text x="${tx}" y="${y + 16}" text-anchor="${anc}" class="pc">${t}</text>`);
@@ -140,6 +141,7 @@ async function drawFigure(box, pct) {
     };
     box.innerHTML = view(F.front, 'Напријед') + view(F.back, 'Позади');
   } catch (e) {
+    console.error('3Д слика тијела', e);
     box.innerHTML = '<p class="doc-note">3Д модел тијела није могао да се учита на овом уређају; проценти су у табели испод.</p>';
   }
 }

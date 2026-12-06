@@ -28,7 +28,7 @@ export function shadeFor(pct, max) {
  * pct: { 'Груди': 12.5, ... } (null = нема података). Враћа
  * { front: { url, anchors: [{ cat, x, y }] }, back: {...}, w, h } — x, y у пикселима слике.
  */
-export async function renderProgressFigure(pct, { w = 300, h = 560 } = {}) {
+export async function renderProgressFigure(pct, { w = 300, h = 560, sets = {} } = {}) {
   const za = await loadZA();
   const body = buildZABody(za, { muscle: '#bbbbbb', bone: '#f3f3f3', fascia: '#ffffff' });
   body.setLayer('muscle');
@@ -36,7 +36,7 @@ export async function renderProgressFigure(pct, { w = 300, h = 560 } = {}) {
   const byCat = new Map();
   for (const m of body.pickables.muscle) {
     const cat = catOf(m.userData.zone);
-    const col = new THREE.Color(cat ? shadeFor(pct[cat] ?? null, max) : '#ececec');
+    const col = new THREE.Color(cat ? (pct[cat] === null && sets[cat] ? shadeFor(0, max) : shadeFor(pct[cat] ?? null, max)) : '#ececec');
     m.material.color.copy(col); m.material.emissive.set('#000000'); m.material.emissiveIntensity = 0;
     m.material.roughness = 0.7;
     if (cat) { (byCat.get(cat) || byCat.set(cat, []).get(cat)).push(m); }

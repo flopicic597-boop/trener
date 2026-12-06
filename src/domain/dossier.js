@@ -213,7 +213,8 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     const vol = ex?.type === 'load' && x.reps > 0 && x.weightKg > 0 ? x.reps * x.weightKg : 0;
     R.setsDone++; R.volume += vol;
     const ps = perSes.get(x.sessionId); if (ps) { ps.sets++; ps.volume += vol; }
-    const o = perEx.get(x.exerciseId) || { exerciseId: x.exerciseId, ses: new Set(), sets: 0, top: null, e1: null, reps: null, dur: null };
+    const o = perEx.get(x.exerciseId) || { exerciseId: x.exerciseId, ses: new Set(), sets: 0, top: null, e1: null, reps: null, dur: null, day: new Map() };
+    if (e) o.day.set(ses.date, Math.max(o.day.get(ses.date) || 0, e));
     o.ses.add(x.sessionId); o.sets++;
     if (x.weightKg > 0 && x.reps > 0 && (!o.top || x.weightKg > o.top.kg || (x.weightKg === o.top.kg && x.reps > o.top.reps))) o.top = { kg: x.weightKg, reps: x.reps };
     if (e && (!o.e1 || e > o.e1)) o.e1 = e;
@@ -227,7 +228,10 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     const prev = before.get(o.exerciseId) || null;
     const pr = !!(o.e1 && prev && o.e1 > prev + 0.01);
     if (pr) R.prs++;
-    return { exerciseId: o.exerciseId, sessions: o.ses.size, sets: o.sets, top: o.top, e1: o.e1, prevE1: prev, delta: o.e1 && prev ? o.e1 - prev : null, pr, reps: o.reps, dur: o.dur };
+    // напредак унутар мјесеца: први дан у мјесецу наспрам најбољег каснијег (кад нема ранијих резултата)
+    const days = [...o.day.keys()].sort();
+    const inMonth = days.length > 1 ? { first: o.day.get(days[0]), best: Math.max(...days.slice(1).map((d) => o.day.get(d))) } : null;
+    return { exerciseId: o.exerciseId, sessions: o.ses.size, sets: o.sets, top: o.top, e1: o.e1, prevE1: prev, delta: o.e1 && prev ? o.e1 - prev : null, pr, reps: o.reps, dur: o.dur, inMonth };
   }).sort((a, b) => b.sets - a.sets);
   // мишићне групе (категорија вјежбе): серије, напредак снаге у мјесецу и од почетка (просјек вјежби групе, %)
   const str = strengthByMonth(sets, byId);
@@ -237,12 +241,13 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     const g = groups.get(cat) || { name: cat, sets: 0, prs: 0, m: [], s: [] };
     g.sets += e.sets; if (e.pr) g.prs++;
     if (e.e1 && e.prevE1) g.m.push((e.e1 - e.prevE1) / e.prevE1);
+    else if (e.inMonth) { g.m.push((e.inMonth.best - e.inMonth.first) / e.inMonth.first); g.inMonth = true; }
     const o = str.get(e.exerciseId) || {};
     const first = Object.keys(o).sort()[0];
     if (e.e1 && first && first < month) g.s.push((e.e1 - o[first]) / o[first]);
     groups.set(cat, g);
   }
-  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, prs: g.prs, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
+  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, prs: g.prs, inMonth: !!g.inMonth, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
   // тренинзи по мјесецима (посљедњих 6 закључно са овим)
   R.history = monthList(from, 6).map((k) => ({ ym: k, done: live.filter((x) => x.status === 'done' && ym(x.date) === k).length }));
   // мјерења: посљедња вриједност у мјесецу наспрам посљедње прије мјесеца

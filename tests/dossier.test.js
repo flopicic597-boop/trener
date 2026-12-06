@@ -172,3 +172,17 @@ describe('сажетак мјесечног извјештаја', () => {
     expect(monthNarrative({ ...R, done: 0, prs: 0, body: [], groups: [] }, 'јулу')).toEqual(['У јулу није било одржаних тренинга.']);
   });
 });
+
+describe('напредак партије без ранијих резултата', () => {
+  it('први мјесец: поређење првог тренинга у мјесецу са најбољим каснијим', async () => {
+    const { monthReport } = await import('../src/domain/dossier.js');
+    const exMap = new Map([['sq', { id: 'sq', type: 'load', category: 'Ноге' }], ['curl', { id: 'curl', type: 'load', category: 'Руке' }]]);
+    const sessions = [{ id: 'a', date: '2026-11-03', status: 'done' }, { id: 'b', date: '2026-11-24', status: 'done' }];
+    const S = (id, sessionId, exerciseId, reps, weightKg) => ({ id, sessionId, exerciseId, reps, weightKg, done: 1, deleted: 0 });
+    const sets = [S('1', 'a', 'sq', 5, 100), S('2', 'b', 'sq', 5, 110), S('3', 'a', 'curl', 10, 12)];
+    const R = monthReport({ findings: [], sessions, sets, exMap, month: '2026-11', goal: '', today: '2026-12-06' });
+    const legs = R.groups.find((g) => g.name === 'Ноге'), arms = R.groups.find((g) => g.name === 'Руке');
+    expect(legs.monthPct).toBeCloseTo(10, 5); expect(legs.inMonth).toBe(true);
+    expect(arms.monthPct).toBe(null); expect(arms.sets).toBe(1); // само један дан — нема поређења
+  });
+});

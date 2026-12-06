@@ -38,7 +38,7 @@ export async function render(main) {
       <label class="btn" style="cursor:pointer" title="Датотека са мјерењима: повезује се са клијентом по имену и презимену, без дуплирања">Увоз мјерења (JSON)<input type="file" accept=".json,application/json" data-mimp hidden></label></div>
     <p class="muted small">Прецизни подаци о сваком клијенту на једном мјесту: сва мјерења разврстана по групама, почетна и посљедња вриједност, промјена и стање по мјесецима, снага и мјесечни напредак.</p>
     <div class="card"><div class="pad toolbar"><input class="inp" id="kq" placeholder="Претрага клијента…" value="${esc(st.q)}" style="max-width:360px"></div>
-    ${list.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Клијент</th><th>Посљедње мјерење</th><th class="r">Маса</th><th class="r">Тјелесна маст</th><th class="r">Мишићна маса</th><th class="r">Тренинга овај мј.</th></tr></thead><tbody>
+    ${list.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Клијент</th><th>Посљедње мјерење</th><th class="r">Маса</th><th class="r">Тјелесна маст</th><th class="r">Скелетни мишићи (SMM)</th><th class="r">Тренинга овај мј.</th></tr></thead><tbody>
       ${list.map((c) => {
         const fs = byClient.get(c.id) || [], series = paramSeries(fs);
         const lastF = fs.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -123,7 +123,7 @@ export async function renderDossier(root, c0, { standalone = false } = {}) {
       <div class="small muted">${fmtDate(b.date)}</div>
       ${pts.length > 1 ? `<div class="small">од почетка ${deltaHtml(b.value - a.value, row?.verdict, u)}${prevM ? ` · од прошлог мј. <b>${sign(b.value - prevM.value, dec(u))}</b>` : ''}</div>` : '<div class="small muted">прво мјерење</div>'}</div>`;
   };
-  const tiles = [tile('tezina', 'Тјелесна маса'), tile('mast', 'Тјелесна маст'), tile('misici', 'Мишићна маса'), tile('visceralna', 'Висцерална маст'), tile('struk', 'Обим струка')].join('');
+  const tiles = [tile('tezina', 'Тјелесна маса'), tile('mast', 'Тјелесна маст'), tile('misici', 'Скелетни мишићи (SMM)'), tile('visceralna', 'Висцерална маст'), tile('struk', 'Обим струка')].join('');
 
   const groupHtml = (g) => `<section class="card"><div class="pad" style="padding-bottom:6px"><h3>${esc(g.name)}</h3></div>
     <div class="tscroll"><table class="tbl"><thead><tr><th>Параметар</th><th class="r">Почетно</th><th class="r">Посљедње</th><th class="r">Промјена</th>${fMonths.map((m) => `<th class="r">${ymLabel(m)}</th>`).join('')}</tr></thead><tbody>
@@ -147,7 +147,7 @@ export async function renderDossier(root, c0, { standalone = false } = {}) {
 
   const bd = (b, p) => { const x = b[p]; if (!x) return '<span class="muted">—</span>'; const dir = p === 'mast' ? -1 : p === 'misici' ? 1 : 0; const cls = x.delta === null || Math.abs(x.delta) < 0.05 || !dir ? '' : x.delta * dir > 0 ? 'up' : 'down'; return `${fmtNum(x.value, 1)}<div class="small ${cls}">${x.delta === null ? '' : sign(x.delta)}</div>`; };
   const monthHtml = mRows.length ? `<section class="card"><div class="pad" style="padding-bottom:6px"><h3>Напредак по мјесецима</h3><p class="small muted">Промјене тијела у односу на посљедње мјерење прије тог мјесеца. Рекорди = вјежбе код којих је оборен ранији најбољи 1RM.</p></div>
-    <div class="tscroll"><table class="tbl"><thead><tr><th>Мјесец</th><th class="r">Тренинзи</th><th class="r">Серије</th><th class="r">Обим (kg)</th><th class="r">Маса</th><th class="r">Маст</th><th class="r">Мишићи</th><th class="r">Рекорди</th>${mp.mainLifts.filter((id) => exMap.get(id)).map((id) => `<th class="r">${esc(exMap.get(id).name)}</th>`).join('')}</tr></thead><tbody>
+    <div class="tscroll"><table class="tbl"><thead><tr><th>Мјесец</th><th class="r">Тренинзи</th><th class="r">Серије</th><th class="r">Обим (kg)</th><th class="r">Маса</th><th class="r">Маст</th><th class="r">Мишићи (SMM)</th><th class="r">Рекорди</th>${mp.mainLifts.filter((id) => exMap.get(id)).map((id) => `<th class="r">${esc(exMap.get(id).name)}</th>`).join('')}</tr></thead><tbody>
     ${mRows.map((r) => `<tr><td><b>${ymLong(r.ym)}</b></td><td class="r num">${r.done}${r.missed || r.skipped ? `<div class="small down">пропуштено ${r.missed + r.skipped}</div>` : ''}</td><td class="r num">${r.setsDone || '—'}</td><td class="r num">${r.volume ? fmtInt(r.volume) : '—'}</td>
       <td class="r num">${bd(r.body, 'tezina')}</td><td class="r num">${bd(r.body, 'mast')}</td><td class="r num">${bd(r.body, 'misici')}</td><td class="r num">${r.prs ? `<b class="up">🏆 ${r.prs}</b>` : '—'}</td>
       ${mp.mainLifts.filter((id) => exMap.get(id)).map((id) => { const l = r.lifts.find((x) => x.exerciseId === id); return `<td class="r num">${l ? `${fmtNum(l.e1, 1)}${l.delta !== null ? `<div class="small ${l.delta > 0.01 ? 'up' : l.delta < -0.01 ? 'down' : 'same'}">${sign(l.delta)}</div>` : ''}` : '<span class="muted">·</span>'}</td>`; }).join('')}</tr>`).join('')}

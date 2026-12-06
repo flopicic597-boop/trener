@@ -12,22 +12,21 @@ export async function pickExercise(onPick, { title = 'Изабери вјежб�
     title, wide: true,
     body: `<div class="toolbar"><div class="grow field"><label for="exq">Претрага</label><input id="exq" class="inp" type="search" placeholder="нпр. чучањ, cucanj, потисак" autofocus autocomplete="off"></div>
       <button class="btn" id="exnew">+ Нова вјежба</button></div>
-      <div class="chips" id="exk"><button class="qchip on" data-k="">Све</button>${opts.categories.map((k) => `<button class="qchip" data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>
-      <div class="chips" id="exm"><span class="lbl">Мишићна група:</span><button class="qchip on" data-m="">Све</button>${MUSCLE_GROUPS.map((k) => `<button class="qchip" data-m="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+      <div class="chips" id="exm"><span class="lbl">Мишићна група:</span><button class="qchip on" data-m="">Све</button>${[...MUSCLE_GROUPS, 'Кардио', 'Мобилност'].map((k) => `<button class="qchip" data-m="${esc(k)}">${esc(k)}</button>`).join('')}</div>
       <div class="list card" id="exl" style="max-height:52vh;overflow:auto"></div>`,
   });
   const draw = () => {
     const q = normSearch(st.q);
-    const list = all.filter((e) => (!st.kat || e.category === st.kat) && (!st.mg || muscleOf(e) === st.mg) && (!q || normSearch(e.name).includes(q)));
+    const grp = (e) => muscleOf(e) || (e.category === 'Кардио' || e.category === 'Мобилност' ? e.category : null);
+    const list = all.filter((e) => (!st.mg || grp(e) === st.mg) && (!q || normSearch(e.name).includes(q)));
     m.querySelector('#exl').innerHTML = list.length
       ? list.map((e) => `<button class="litem" style="all:unset;display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);min-height:56px;cursor:pointer" data-id="${e.id}">
-          <span class="grow" style="flex:1"><b>${esc(e.name)}</b> <span class="kat" style="${katStyle(e.category)}">${esc(e.category)}</span>${muscleOf(e) && muscleOf(e) !== e.category ? ` <span class="chip muted">${esc(muscleOf(e))}</span>` : ''}</span>
+          <span class="grow" style="flex:1"><b>${esc(e.name)}</b> ${grp(e) ? `<span class="chip mg">${esc(grp(e))}</span>` : `<span class="chip bad">без мишићне групе</span>`}</span>
           <span class="chip muted">${TYPE_SHORT[e.type]}</span></button>`).join('')
       : '<p class="empty">Нема вјежби за ову претрагу. Додајте нову дугметом „+ Нова вјежба“.</p>';
   };
   draw();
   m.querySelector('#exq').oninput = (e) => { st.q = e.target.value; draw(); };
-  m.querySelectorAll('#exk .qchip').forEach((b) => (b.onclick = () => { st.kat = b.dataset.k; m.querySelectorAll('#exk .qchip').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
   m.querySelectorAll('#exm .qchip').forEach((b) => (b.onclick = () => { st.mg = b.dataset.m; m.querySelectorAll('#exm .qchip').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
   m.querySelector('#exl').onclick = (e) => {
     const b = e.target.closest('[data-id]'); if (!b) return;

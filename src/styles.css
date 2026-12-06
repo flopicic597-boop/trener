@@ -727,3 +727,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .doc .dt-mg th{font-size:9.5px}
   .doc-foot{break-before:avoid}
 }
+/* библиотека по мишићним групама */
+.lhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+.lhead h3{margin:0}
+.lhead.sub{padding:8px 16px;background:color-mix(in srgb,var(--line) 35%,transparent)}
+.chip.mg{font-weight:700}

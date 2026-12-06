@@ -1,11 +1,13 @@
 // Програми (шаблони): списак, уређивање, додјела, заказивање, копирање.
 import { repo, save, queueSave, flushSaves, confirmDlg, toast, katStyle, fullName, openModal, closeModal } from '../core.js';
-import { esc, fmtNum, parseNum, parseDuration } from '../../lib/util.js';
+import { esc, fmtNum, parseNum, parseDuration, today } from '../../lib/util.js';
 import { fmtTempo, normalizeTempo, validateSet, TEMPO_HELP } from '../../domain/rules.js';
 import { TYPE_SHORT } from '../../data/exercises-seed.js';
 import { pickExercise, scheduleDialog } from '../dialogs.js';
 import { exerciseBests, suggestKg } from '../../domain/assessment.js';
-import { bestText } from './session.js';
+import { bestText, zoneHelp, fmtMin } from './session.js';
+import { isCardio, muscleOf, groupOf } from '../../data/muscle-groups.js';
+import { ZONES } from '../../domain/cardio.js';
 import { PROGRAM_LIBRARY, LIB_CATEGORIES, dayToItems, planNote } from '../../data/program-library.js';
 
 const st = { archived: false };
@@ -67,6 +69,22 @@ export async function renderEditor(main, [id]) {
   };
   const persist = () => queueSave('program-' + P.id, async () => { const r = await repo.saveProgram(P); P.updatedAt = r.updatedAt; P.createdAt = r.createdAt; return r; });
 
+  // преглед серија по мишићним групама и кардија у програму
+  const groupSummary = () => {
+    const g = new Map(); let cardioMin = 0, cardioN = 0;
+    for (const it of P.items) {
+      const ex = exMap.get(it.exerciseId); if (!ex) continue;
+      if (isCardio(ex)) { cardioN++; cardioMin += it.sets.reduce((a, s) => a + (s.durationSec > 0 ? s.durationSec : 0), 0) / 60; continue; }
+      if (ex.category === 'Мобилност') continue;
+      const k = groupOf(ex); g.set(k, (g.get(k) || 0) + it.sets.length);
+    }
+    if (!g.size && !cardioN) return '';
+    const rows = [...g.entries()].sort((a, b) => b[1] - a[1]);
+    return `<section class="card pad stack"><h3>Преглед програма по мишићним групама</h3>
+      ${rows.length ? `<div class="chips">${rows.map(([k, n]) => `<span class="chip"><b>${esc(k)}</b>&nbsp;${n} ${n === 1 ? 'серија' : n < 5 ? 'серије' : 'серија'}</span>`).join('')}</div>` : ''}
+      ${cardioN ? `<p class="small">Кардио: ${cardioN} ${cardioN === 1 ? 'вјежба' : 'вјежбе'}, укупно ${fmtNum(cardioMin, 0)} мин.</p>` : ''}</section>`;
+  };
+
   const draw = () => {
     main.innerHTML = `<div class="wrap">
       <a href="#/programi" class="muted" style="text-decoration:none">← Програми</a>
@@ -82,8 +100,22 @@ export async function renderEditor(main, [id]) {
         const ex = exMap.get(it.exerciseId) || { name: '?', type: 'load', category: '' };
         const isTime = ex.type === 'time';
         const best = bests.get(it.exerciseId);
+        const head = `<div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${isCardio(ex) ? 'кардио' : TYPE_SHORT[ex.type]}</span>
+            <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === P.items.length - 1 ? 'disabled' : ''} aria-label="Доле">↓</button><button class="btn icon sm danger" data-rmit aria-label="Уклони">✕</button></div></div>`;
+        if (isCardio(ex)) return `<section class="card exc" style="${katStyle(ex.category)}" data-it="${idx}">${head}
+          ${zoneHelp(clients.find((c) => c.id === P.clientId), today())}
+          <div class="presets"><span class="lbl">Зона за све:</span>${ZONES.map((Z) => `<button class="qchip" data-allz="${Z.z}" title="${Z.name}">${Z.z}</button>`).join('')}</div>
+          <div class="tscroll"><table class="tbl"><thead><tr><th>Сер.</th><th>Трајање (мин:сек)</th><th>Удаљеност (km)</th><th>Зона (1–5)</th><th></th></tr></thead><tbody>
+          ${it.sets.map((s, si) => `<tr data-si="${si}"><td class="num">${si + 1}</td>
+            <td><input class="inp num" style="min-width:90px" data-pf="durationSec" value="${fmtMin(s.durationSec)}" placeholder="20:00"></td>
+            <td><input class="inp num" style="min-width:80px" data-pf="distanceKm" inputmode="decimal" value="${s.distanceKm === null || s.distanceKm === undefined ? '' : fmtNum(s.distanceKm)}" placeholder="по жељи"></td>
+            <td><input class="inp num" style="min-width:70px" data-pf="zone" inputmode="numeric" value="${s.zone ?? ''}" placeholder="1–5"></td>
+            <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm" data-dups>Копија</button><button class="btn icon sm danger" data-rms aria-label="Уклони интервал">✕</button></div></td></tr>`).join('')}
+          </tbody></table></div>
+          <p class="small muted">Више редова = интервали (нпр. 5:00 у зони 2, 1:00 у зони 4…). Пулс и стварна удаљеност се уносе у тренингу.</p>
+          <div class="exfoot"><button class="btn" data-adds>+ Интервал</button></div></section>`;
         return `<section class="card exc" style="${katStyle(ex.category)}" data-it="${idx}">
-          <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3><span class="chip muted">${TYPE_SHORT[ex.type]}</span>
+          <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${TYPE_SHORT[ex.type]}</span>
             <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === P.items.length - 1 ? 'disabled' : ''} aria-label="Доле">↓</button><button class="btn icon sm danger" data-rmit aria-label="Уклони">✕</button></div></div>
           ${best ? bestText(ex, best).replace('<div class="small">', '<div class="small" hidden>') + (ex.type === 'load' && best.e1 ? '<div class="prev small">Празно поље кг = приједлог за унесени број понављања (из процијењеног 1RM клијента).</div>' : '') : ''}
           <div class="presets"><span class="lbl">Темпо за све:</span>${opts.tempoPresets.map((t) => `<button class="qchip" data-allt="${esc(t)}">${esc(fmtTempo(t))}</button>`).join('')}</div>
@@ -98,6 +130,7 @@ export async function renderEditor(main, [id]) {
           </tbody></table></div>
           <div class="exfoot"><button class="btn" data-adds>+ Серија</button></div></section>`;
       }).join('')}
+      ${groupSummary()}
       <button class="btn primary big" data-addex>+ Додај вјежбу</button></div>`;
     bind();
   };
@@ -110,6 +143,7 @@ export async function renderEditor(main, [id]) {
     main.querySelector('[data-addex]').onclick = () => pickExercise((ex) => {
       exMap.set(ex.id, ex);
       const isTime = ex.type === 'time';
+      if (isCardio(ex)) { P.items.push({ exerciseId: ex.id, note: '', sets: [{ reps: null, weightKg: null, durationSec: 1200, distanceKm: null, zone: 2, tempo: null, restSec: null }] }); persist(); draw(); return; }
       P.items.push({ exerciseId: ex.id, note: '', sets: Array.from({ length: isTime ? 1 : 3 }, () => ({ reps: isTime ? null : 10, weightKg: null, durationSec: isTime ? 60 : null, tempo: isTime ? null : '3-1-1-0', restSec: 90 })) });
       persist(); draw();
     });
@@ -120,7 +154,7 @@ export async function renderEditor(main, [id]) {
         const f = inp.dataset.pf;
         let v;
         if (f === 'tempo') { if (!final) return; v = normalizeTempo(inp.value); if (v === false) { inp.classList.add('bad'); return toast('Темпо: четири броја, нпр. 3-1-1-0', 'bad'); } inp.value = fmtTempo(v); }
-        else { v = f === 'durationSec' ? parseDuration(inp.value) : parseNum(inp.value); if (f === 'reps' && v !== null && !Number.isInteger(v)) v = NaN; }
+        else { v = f === 'durationSec' ? parseDuration(inp.value) : parseNum(inp.value); if ((f === 'reps' || f === 'zone') && v !== null && !Number.isInteger(v)) v = NaN; if (f === 'zone' && v === 0) v = NaN; }
         const bad = Number.isNaN(v) || !!validateSet({ [f]: v })[f];
         inp.classList.toggle('bad', bad);
         if (bad) return;
@@ -141,6 +175,7 @@ export async function renderEditor(main, [id]) {
         else if (b.hasAttribute('data-rms')) it.sets.splice(si, 1);
         else if (b.dataset.allt) it.sets.forEach((s) => (s.tempo = b.dataset.allt));
         else if (b.dataset.allr) it.sets.forEach((s) => (s.restSec = Number(b.dataset.allr)));
+        else if (b.dataset.allz) it.sets.forEach((s) => (s.zone = Number(b.dataset.allz)));
         else return;
         persist(); draw();
       };

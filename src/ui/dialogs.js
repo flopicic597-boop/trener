@@ -2,30 +2,33 @@
 import { repo, openModal, closeModal, toast, katStyle, fullName } from './core.js';
 import { esc, normSearch, today, isValidDate, isValidTime } from '../lib/util.js';
 import { TYPE_LABEL, TYPE_SHORT } from '../data/exercises-seed.js';
+import { MUSCLE_GROUPS, muscleOf, guessMuscle, BUILTIN_MUSCLE } from '../data/muscle-groups.js';
 
 /** Избор вјежбе додиром. onPick(exercise) */
 export async function pickExercise(onPick, { title = 'Изабери вјежбу' } = {}) {
   const [all, opts] = await Promise.all([repo.listExercises(), repo.getOptions()]);
-  const st = { q: '', kat: '' };
+  const st = { q: '', kat: '', mg: '' };
   const m = openModal({
     title, wide: true,
     body: `<div class="toolbar"><div class="grow field"><label for="exq">Претрага</label><input id="exq" class="inp" type="search" placeholder="нпр. чучањ, cucanj, потисак" autofocus autocomplete="off"></div>
       <button class="btn" id="exnew">+ Нова вјежба</button></div>
       <div class="chips" id="exk"><button class="qchip on" data-k="">Све</button>${opts.categories.map((k) => `<button class="qchip" data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+      <div class="chips" id="exm"><span class="lbl">Мишићна група:</span><button class="qchip on" data-m="">Све</button>${MUSCLE_GROUPS.map((k) => `<button class="qchip" data-m="${esc(k)}">${esc(k)}</button>`).join('')}</div>
       <div class="list card" id="exl" style="max-height:52vh;overflow:auto"></div>`,
   });
   const draw = () => {
     const q = normSearch(st.q);
-    const list = all.filter((e) => (!st.kat || e.category === st.kat) && (!q || normSearch(e.name).includes(q)));
+    const list = all.filter((e) => (!st.kat || e.category === st.kat) && (!st.mg || muscleOf(e) === st.mg) && (!q || normSearch(e.name).includes(q)));
     m.querySelector('#exl').innerHTML = list.length
       ? list.map((e) => `<button class="litem" style="all:unset;display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);min-height:56px;cursor:pointer" data-id="${e.id}">
-          <span class="grow" style="flex:1"><b>${esc(e.name)}</b> <span class="kat" style="${katStyle(e.category)}">${esc(e.category)}</span></span>
+          <span class="grow" style="flex:1"><b>${esc(e.name)}</b> <span class="kat" style="${katStyle(e.category)}">${esc(e.category)}</span>${muscleOf(e) && muscleOf(e) !== e.category ? ` <span class="chip muted">${esc(muscleOf(e))}</span>` : ''}</span>
           <span class="chip muted">${TYPE_SHORT[e.type]}</span></button>`).join('')
       : '<p class="empty">Нема вјежби за ову претрагу. Додајте нову дугметом „+ Нова вјежба“.</p>';
   };
   draw();
   m.querySelector('#exq').oninput = (e) => { st.q = e.target.value; draw(); };
   m.querySelectorAll('#exk .qchip').forEach((b) => (b.onclick = () => { st.kat = b.dataset.k; m.querySelectorAll('#exk .qchip').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+  m.querySelectorAll('#exm .qchip').forEach((b) => (b.onclick = () => { st.mg = b.dataset.m; m.querySelectorAll('#exm .qchip').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
   m.querySelector('#exl').onclick = (e) => {
     const b = e.target.closest('[data-id]'); if (!b) return;
     const ex = all.find((x) => x.id === b.dataset.id);
@@ -38,11 +41,13 @@ export async function pickExercise(onPick, { title = 'Изабери вјежб�
 export async function exerciseForm(ex, onSaved, presetName = '') {
   const opts = await repo.getOptions();
   const e = ex || { name: presetName, category: opts.categories[0], type: 'load', note: '' };
+  const autoMg = ex ? (BUILTIN_MUSCLE[ex.id] || guessMuscle(ex.name, ex.category)) : null;
   const m = openModal({
     title: ex ? 'Измјена вјежбе' : 'Нова вјежба',
     body: `<form class="fgrid" id="ef">
       <div class="field full"><label for="en">Назив *</label><input id="en" class="inp" name="name" value="${esc(e.name)}" autofocus autocomplete="off"></div>
       <div class="field"><label for="ek">Категорија</label><select id="ek" class="inp" name="category">${opts.categories.map((k) => `<option ${k === e.category ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
+      <div class="field"><label for="em">Мишићна група</label><select id="em" class="inp" name="muscle"><option value="">Аутоматски${autoMg ? ' (' + esc(autoMg) + ')' : ''}</option>${MUSCLE_GROUPS.map((k) => `<option ${k === e.muscle ? 'selected' : ''}>${esc(k)}</option>`).join('')}<option value="-" ${e.muscle === '-' ? 'selected' : ''}>Без групе (кардио, мобилност)</option></select></div>
       <div class="field"><label>Како се мјери</label><div class="seg" id="et">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button type="button" data-t="${k}" class="${k === e.type ? 'on' : ''}">${v}</button>`).join('')}</div></div>
       <p class="small muted full">„Спољно оптерећење“: уносе се понављања и килограми, рачуна се обим. „Сопствена тежина“: понављања (килограми само као додатак, не рачуна се обим). „Трајање“: уноси се вријеме умјесто понављања.</p>
       <div class="field full"><label for="eno">Напомена</label><input id="eno" class="inp" name="note" value="${esc(e.note || '')}"></div>

@@ -5,7 +5,17 @@ import { STATUS, STATUS_ORDER, MOOD_LABEL, TEMPO_HELP, fmtTempo, normalizeTempo,
 import { TYPE_SHORT } from '../../data/exercises-seed.js';
 import { pickExercise, scheduleDialog } from '../dialogs.js';
 import { activeInjuries, injuryWarnings } from './health.js';
-import { e1rm, sessionLoad, exerciseBests, suggestKg } from '../../domain/assessment.js';
+import { e1rm, sessionLoad, exerciseBests, suggestKg, ageAt } from '../../domain/assessment.js';
+import { isCardio, muscleOf } from '../../data/muscle-groups.js';
+import { ZONES, hrMax, zoneRange } from '../../domain/cardio.js';
+
+/** 1200 → „20:00“ (минуте:секунде) */
+export const fmtMin = (sec) => (sec === null || sec === undefined ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
+/** Зоне пулса са опсезима за клијента (ако су познате године) */
+export function zoneHelp(client, day) {
+  const max = hrMax(ageAt(client?.birthDate, day));
+  return `<div class="prev small">Зоне пулса${max ? ` (процијењени макс. пулс ≈ ${max})` : ' (% макс. пулса; унесите датум рођења клијента за откуцаје)'}: ${ZONES.map((Z) => { const r = zoneRange(Z.z, max); return `<b>${Z.z}</b> ${Z.name.toLowerCase()} ${r ? r.lo + '–' + r.hi : Z.lo + '–' + Z.hi + ' %'}`; }).join(' · ')}</div>`;
+}
 
 let ctx = null; // {session, client, exMap, opts, full}
 
@@ -148,6 +158,7 @@ function bindHeader(main) {
 function prevText(ex, prev) {
   if (!prev) return 'Претходно: нема ранијег резултата за ову вјежбу.';
   const parts = prev.sets.map((x) => {
+    if (isCardio(ex)) return [x.durationSec ? fmtMin(x.durationSec) + ' мин' : null, x.distanceKm ? fmtNum(x.distanceKm) + ' km' : null, x.avgHr ? 'пулс ' + x.avgHr : null, x.zone ? 'зона ' + x.zone : null].filter(Boolean).join(', ') || '—';
     if (ex.type === 'time') return x.durationSec !== null ? `${fmtNum(x.durationSec)} с${x.weightKg ? ' @' + fmtNum(x.weightKg) + ' кг' : ''}` : '—';
     if (ex.type === 'bw') return `${x.reps ?? '—'}${x.weightKg ? ' (+' + fmtNum(x.weightKg) + ' кг)' : ''}`;
     return `${x.weightKg !== null ? fmtNum(x.weightKg) : '—'} кг × ${x.reps ?? '—'}`;
@@ -185,7 +196,27 @@ function ghost(ex, st, b) {
   return g;
 }
 
+/** Ред серије за кардио: трајање, удаљеност, просјечни пулс, зона */
+function cardioRow(ex, se, st, i) {
+  const planLine = (v, f = fmtNum) => (has(v) ? `<div class="plan">план ${f(v)}</div>` : '');
+  const cell = (cls, f, lbl, v, ph, mode, plan = '') => `<div class="${cls}"><span class="mlbl">${lbl}</span><input class="inp num" data-f="${f}" inputmode="${mode}" value="${esc(v)}" placeholder="${ph}" aria-label="${lbl}, серија ${i + 1}">${plan}</div>`;
+  return `<div class="setgrid ${st.done ? 'done' : ''}" data-set="${st.id}">
+    <div class="no" aria-label="Серија ${i + 1}">${i + 1}</div>
+    ${cell('c-a', 'durationSec', 'Трајање (мин:сек)', fmtMin(st.durationSec), has(st.planDurationSec) ? fmtMin(st.planDurationSec) : 'нпр. 20:00', 'text', planLine(st.planDurationSec, fmtMin))}
+    ${cell('c-b', 'distanceKm', 'Удаљеност (km)', val(st.distanceKm), has(st.planDistanceKm) ? fmtNum(st.planDistanceKm) : 'km', 'decimal', planLine(st.planDistanceKm))}
+    ${cell('c-c', 'avgHr', 'Просјечни пулс', val(st.avgHr, String), 'отк/мин', 'numeric')}
+    ${cell('c-d', 'zone', 'Зона (1–5)', val(st.zone, String), has(st.planZone) ? String(st.planZone) : '1–5', 'numeric', planLine(st.planZone, String))}
+    <div class="c-ok"><span class="mlbl">Готово</span><button class="chk ${st.done ? 'on' : ''}" data-done aria-pressed="${!!st.done}" aria-label="Завршено, серија ${i + 1}">✓</button></div>
+    <div class="c-note"><span class="mlbl">Напомена</span><input class="inp note" data-f="note" value="${esc(st.note || '')}" placeholder="нпр. нагиб 5 %, ниво 8" aria-label="Напомена, серија ${i + 1}"></div>
+    <div class="setacts">
+      ${i > 0 ? `<button class="btn sm" data-prevcopy title="Копирај вриједности претходне серије">= прет.</button>` : ''}
+      <button class="btn sm" data-dup title="Направи копију ове серије">Копија</button>
+      <button class="btn icon sm danger" data-rm title="Уклони серију" aria-label="Уклони серију">✕</button></div>
+  </div>`;
+}
+
 function setRow(ex, se, st, i, b = null) {
+  if (isCardio(ex)) return cardioRow(ex, se, st, i);
   const g = ghost(ex, st, b);
   const isTime = ex.type === 'time';
   const a = isTime
@@ -221,13 +252,15 @@ async function drawExercises() {
     const ex = ctx.exMap.get(se.exerciseId) || { name: 'Непозната вјежба', type: 'load', category: '' };
     const doneN = se.sets.filter((x) => x.done).length;
     return `<section class="card exc" style="${katStyle(ex.category)}" id="se-${se.id}" data-se="${se.id}">
-      <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3><span class="kat" style="${katStyle(ex.category)}">${esc(ex.category)}</span><span class="chip muted">${TYPE_SHORT[ex.type]}</span><span class="chip ${doneN === se.sets.length && doneN ? 'ok' : 'muted'}">${doneN}/${se.sets.length}</span>${injuryWarnings(ctx.client, ex).length ? `<span class="chip bad" title="${esc(injuryWarnings(ctx.client, ex).join('; '))}">⚠ повреда: ${esc(injuryWarnings(ctx.client, ex)[0])}</span>` : ''}
+      <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3><span class="kat" style="${katStyle(ex.category)}">${esc(ex.category)}</span>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${isCardio(ex) ? 'кардио' : TYPE_SHORT[ex.type]}</span><span class="chip ${doneN === se.sets.length && doneN ? 'ok' : 'muted'}">${doneN}/${se.sets.length}</span>${injuryWarnings(ctx.client, ex).length ? `<span class="chip bad" title="${esc(injuryWarnings(ctx.client, ex).join('; '))}">⚠ повреда: ${esc(injuryWarnings(ctx.client, ex)[0])}</span>` : ''}
         <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Помјери горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === full.exercises.length - 1 ? 'disabled' : ''} aria-label="Помјери доле">↓</button><button class="btn icon sm danger" data-rmex aria-label="Уклони вјежбу">✕</button></div></div>
-      <div class="prev">${prevText(ex, prevs[idx])}</div>${bestText(ex, bests.get(se.exerciseId))}
+      <div class="prev">${prevText(ex, prevs[idx])}</div>${isCardio(ex) ? zoneHelp(ctx.client, ctx.session.date) : bestText(ex, bests.get(se.exerciseId))}
+      ${isCardio(ex) ? `<div class="presets"><span class="lbl">Трајање за све:</span>${[600, 900, 1200, 1800, 2700].map((d) => `<button class="qchip" data-alldur="${d}">${d / 60} мин</button>`).join('')}<span class="lbl" style="margin-left:10px">Зона за све:</span>${ZONES.map((Z) => `<button class="qchip" data-allzone="${Z.z}" title="${Z.name}">${Z.z}</button>`).join('')}</div>
+      <div class="setgrid head"><div>Сер.</div><div>Трајање (мин:сек)</div><div>Удаљеност (km)</div><div>Пулс (просјек)</div><div>Зона</div><div>Готово</div><div>Напомена</div><div></div></div>` : `
       <div class="presets"><span class="lbl">Темпо за све:</span>${opts.tempoPresets.map((t) => `<button class="qchip" data-alltempo="${esc(t)}">${esc(fmtTempo(t))}</button>`).join('')}</div>
       <div class="presets"><span class="lbl">Пауза за све:</span>${opts.restPresets.map((r) => `<button class="qchip" data-allrest="${r}">${r} с</button>`).join('')}
         ${ex.type === 'time' ? `<span class="lbl" style="margin-left:10px">Трајање за све:</span>${opts.durationPresets.map((d) => `<button class="qchip" data-alldur="${d}">${d >= 60 ? fmtNum(d / 60) + ' мин' : d + ' с'}</button>`).join('')}` : ''}</div>
-      <div class="setgrid head"><div>Сер.</div><div>${ex.type === 'time' ? 'Трајање (с)' : 'Понављања'}</div><div>${ex.type === 'load' ? 'Оптерећење (кг)' : 'Додатно кг'}</div><div>Темпо</div><div>Пауза (с)</div><div>Готово</div><div>Напомена</div><div></div></div>
+      <div class="setgrid head"><div>Сер.</div><div>${ex.type === 'time' ? 'Трајање (с)' : 'Понављања'}</div><div>${ex.type === 'load' ? 'Оптерећење (кг)' : 'Додатно кг'}</div><div>Темпо</div><div>Пауза (с)</div><div>Готово</div><div>Напомена</div><div></div></div>`}
       ${se.sets.map((st, i) => setRow(ex, se, st, i, bests.get(se.exerciseId))).join('')}
       <div class="exfoot"><button class="btn" data-addset>+ Серија</button>${se.sets.length ? '<button class="btn" data-copylast>+ Копија посљедње</button>' : ''}
         <input class="inp" data-senote style="flex:1 1 200px;width:auto" placeholder="Напомена уз вјежбу" value="${esc(se.note || '')}"></div>
@@ -287,6 +320,8 @@ function bindExercises(root) {
         if (st.reps === null && st.planReps !== null) ch.reps = st.planReps;
         if (st.weightKg === null && st.planWeightKg !== null) ch.weightKg = st.planWeightKg;
         if (st.durationSec === null && st.planDurationSec !== null) ch.durationSec = st.planDurationSec;
+        if ((st.distanceKm ?? null) === null && (st.planDistanceKm ?? null) !== null) ch.distanceKm = st.planDistanceKm;
+        if ((st.zone ?? null) === null && (st.planZone ?? null) !== null) ch.zone = st.planZone;
       }
       const ok = await save(() => repo.updateSet(setId, ch));
       if (ok && on) checkRecord(ok);
@@ -312,6 +347,7 @@ function bindExercises(root) {
     }
     if (b.dataset.alltempo) return redraw(flushThen(() => repo.applyToAllSets(seId, { tempo: b.dataset.alltempo })));
     if (b.dataset.allrest) return redraw(flushThen(() => repo.applyToAllSets(seId, { restSec: Number(b.dataset.allrest) })));
+    if (b.dataset.allzone) return redraw(flushThen(() => repo.applyToAllSets(seId, { zone: Number(b.dataset.allzone) })));
     if (b.dataset.alldur) return redraw(flushThen(() => repo.applyToAllSets(seId, { durationSec: Number(b.dataset.alldur) })));
   };
 }

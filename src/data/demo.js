@@ -109,6 +109,8 @@ export function buildDemo(now = today()) {
             weightKg: done ? actKg : null,
             durationSec: done && isTime ? Number(reps.slice(1)) + Math.round(prog * 15) : null,
             tempo: isTime ? null : '3-1-1-0', restSec: isTime ? 60 : 90, done: done ? 1 : 0, note: '',
+            // кардио (трака): план зона 2; урађено — удаљеност, просјечни пулс и зона
+            ...(exerciseId === 'ex-e16' ? { planZone: 2, planDistanceKm: null, distanceKm: done ? Math.round((Number(reps.slice(1)) / 60) * (0.13 + 0.03 * R()) * 10) / 10 : null, avgHr: done ? 126 + Math.round(R() * 22) : null, zone: done ? (R() > 0.7 ? 3 : 2) : null } : {}),
           });
         }
       });

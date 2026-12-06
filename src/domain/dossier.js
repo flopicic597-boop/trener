@@ -2,6 +2,8 @@
 // по мјесецима; мјесечни напредак (тренинзи, обим, тијело, снага). Чисте функције — без базе.
 import { PARAM, PARAMS, paramSeries, judge, goalDir } from './findings.js';
 import { e1rm } from './assessment.js';
+import { groupOf, isCardio, isMobility } from '../data/muscle-groups.js';
+import { cardioSummary } from './cardio.js';
 import { addMonths, addDays, monthStart, normSearch } from '../lib/util.js';
 
 const sf = PARAMS.filter((p) => p.id.startsWith('sf_')).map((p) => p.id);
@@ -188,7 +190,7 @@ export const prevMonth = (day) => ym(addMonths(monthStart(day), -1));
  *   sessions: [{date, name, sets, volume}], exercises: [{exerciseId, sessions, sets, top, e1, prevE1, delta, pr}],
  *   body: [{key, paramId, name, unit, dir, before, now, delta, verdict}], prs }
  */
-export function monthReport({ findings, sessions, sets, exMap, month, goal = '', today }) {
+export function monthReport({ findings, sessions, sets, exMap, month, goal = '', today, hrmax = null }) {
   const from = month + '-01', to = addMonths(from, 1).slice(0, 8) + '01';
   const inM = (d) => d >= from && d < to;
   const live = sessions.filter((s) => !s.deleted);
@@ -233,11 +235,13 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     const inMonth = days.length > 1 ? { first: o.day.get(days[0]), best: Math.max(...days.slice(1).map((d) => o.day.get(d))) } : null;
     return { exerciseId: o.exerciseId, sessions: o.ses.size, sets: o.sets, top: o.top, e1: o.e1, prevE1: prev, delta: o.e1 && prev ? o.e1 - prev : null, pr, reps: o.reps, dur: o.dur, inMonth };
   }).sort((a, b) => b.sets - a.sets);
-  // мишићне групе (категорија вјежбе): серије, напредак снаге у мјесецу и од почетка (просјек вјежби групе, %)
+  // мишићне групе (предње раме, бицепс, глутеус…; без кардија и мобилности): серије, удио, макс. kg, напредак снаге
   const str = strengthByMonth(sets, byId);
   const groups = new Map();
   for (const e of R.exercises) {
-    const cat = exMap.get(e.exerciseId)?.category || 'Остало';
+    const ex = exMap.get(e.exerciseId);
+    if (isCardio(ex) || isMobility(ex)) continue;
+    const cat = groupOf(ex);
     const g = groups.get(cat) || { name: cat, sets: 0, prs: 0, m: [], s: [], maxKg: null };
     g.sets += e.sets; if (e.pr) g.prs++;
     if (e.top && (g.maxKg === null || e.top.kg > g.maxKg)) g.maxKg = e.top.kg;
@@ -249,7 +253,12 @@ export function monthReport({ findings, sessions, sets, exMap, month, goal = '',
     groups.set(cat, g);
   }
   // sharePct = удио серија партије у свим урађеним серијама мјесеца; maxKg = највећа подигнута килажа
-  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, sharePct: R.setsDone ? (g.sets / R.setsDone) * 100 : null, maxKg: g.maxKg, prs: g.prs, inMonth: !!g.inMonth, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
+  R.strengthSets = [...groups.values()].reduce((a, g) => a + g.sets, 0);
+  R.groups = [...groups.values()].map((g) => ({ name: g.name, sets: g.sets, sharePct: R.strengthSets ? (g.sets / R.strengthSets) * 100 : null, maxKg: g.maxKg, prs: g.prs, inMonth: !!g.inMonth, monthPct: g.m.length ? avg(g.m) * 100 : null, startPct: g.s.length ? avg(g.s) * 100 : null })).sort((a, b) => b.sets - a.sets);
+  // кардио у мјесецу и у претходном мјесецу (за поређење)
+  R.cardio = cardioSummary({ sets, sessions, exMap, from, to: R.to, hrmax });
+  const pFrom = addMonths(from, -1);
+  R.cardioPrev = cardioSummary({ sets, sessions, exMap, from: pFrom, to: addDays(from, -1), hrmax });
   // тренинзи по мјесецима (посљедњих 6 закључно са овим)
   R.history = monthList(from, 6).map((k) => ({ ym: k, done: live.filter((x) => x.status === 'done' && ym(x.date) === k).length }));
   // мјерења: посљедња вриједност у мјесецу наспрам посљедње прије мјесеца
@@ -284,9 +293,18 @@ export function monthNarrative(R, monthName) {
     .map((t) => t.replace('скелетни мишићи мања', 'скелетни мишићи мањи').replace('скелетни мишићи већа', 'скелетни мишићи већи').replace('обим струка мања', 'обим струка мањи').replace('обим струка већа', 'обим струка већи'));
   if (bs.length) out.push(`Мјерења: ${bs.join(', ')}.`);
   const worked = R.groups.filter((g) => g.sets > 0).sort((a, b) => b.sets - a.sets);
-  if (worked.length && R.setsDone) {
+  if (worked.length && R.strengthSets) {
     const list = worked.map((g) => `${g.name} ${n(g.sharePct, 0)} %${g.maxKg ? ` (макс. ${n(g.maxKg)} kg)` : ''}`);
-    out.push(`${pl(R.setsDone, 'Урађена је', 'Урађене су', 'Урађено је')} ${R.setsDone} ${pl(R.setsDone, 'серија', 'серије', 'серија')}. Расподјела по мишићним партијама: ${list.join(', ')}.`);
+    out.push(`${pl(R.strengthSets, 'Урађена је', 'Урађене су', 'Урађено је')} ${R.strengthSets} ${pl(R.strengthSets, 'серија', 'серије', 'серија')} вјежби снаге. Расподјела по мишићним групама: ${list.join(', ')}.`);
+  }
+  const C = R.cardio;
+  if (C && C.minutes) {
+    const bits = [`${C.minutes} мин у ${C.sessions} ${pl(C.sessions, 'тренингу', 'тренинга', 'тренинга')}`];
+    if (C.km) bits.push(`${n(C.km)} km`);
+    if (C.avgHr) bits.push(`просјечни пулс ${C.avgHr}`);
+    const P = R.cardioPrev;
+    const cmp = !P || !P.minutes ? '' : C.minutes === P.minutes ? ' (исто као прошлог мјесеца)' : ` (${C.minutes > P.minutes ? 'више' : 'мање'} за ${Math.abs(C.minutes - P.minutes)} мин него прошлог мјесеца)`;
+    out.push(`Кардио: ${bits.join(', ')}${cmp}.`);
   }
   if (R.prs) out.push(`${pl(R.prs, 'Оборен је', 'Оборена су', 'Оборено је')} ${R.prs} ${pl(R.prs, 'лични рекорд', 'лична рекорда', 'личних рекорда')}.`);
   return out;

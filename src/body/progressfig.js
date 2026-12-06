@@ -1,19 +1,23 @@
 // Слика тијела за мјесечни извјештај: 3Д анатомски модел (напријед и позади) снимљен у слику,
-// мишићне партије осјенчене нијансама сиве према напретку снаге (тамније = већи напредак),
+// мишићне групе осјенчене нијансама сиве према удјелу серија (тамније = више серија),
 // уз положај ознака за сваку партију. Црно-бијело, погодно за штампу без боје.
 import * as THREE from 'three';
 import { loadZA, buildZABody } from './za.js';
-import { ZONE } from '../data/body-zones.js';
+import { MUSCLE_GROUPS } from '../data/muscle-groups.js';
 
-export const FIG_CATS = ['Груди', 'Рамена', 'Руке', 'Леђа', 'Кор', 'Ноге'];
-// која партија се означава на којој страни и са које стране тијела (x > 0 = лијева страна клијента)
+export const FIG_CATS = MUSCLE_GROUPS;
+// гдје се ознака групе поставља: поглед и страна тијела (x > 0 / x < 0)
 const ANCHOR = {
-  front: { 'Груди': 1, 'Рамена': -1, 'Руке': 1, 'Кор': 0, 'Ноге': -1 },
-  back: { 'Леђа': 0, 'Рамена': 1, 'Руке': -1, 'Ноге': 1 },
+  front: { 'Груди': 1, 'Предње раме': -1, 'Бицепс': 1, 'Подлактице': -1, 'Кор': -1, 'Предња ложа': 1, 'Адуктори': -1 },
+  back: { 'Трапез': -1, 'Средње раме': -1, 'Задње раме': 1, 'Леђа': 1, 'Трицепс': -1, 'Глутеус': 1, 'Задња ложа': -1, 'Листови': 1 },
 };
 
-// врат није дио партије „Рамена“ на слици
-const catOf = (zone) => (zone === 'neck' ? null : (ZONE[zone]?.cats || []).find((c) => FIG_CATS.includes(c)) || null);
+// зона 3Д модела (и дио делтоида) → мишићна група
+const ZONE_GROUP = { traps: 'Трапез', rotator: 'Задње раме', pecs: 'Груди', biceps: 'Бицепс', triceps: 'Трицепс', forearm: 'Подлактице',
+  abs: 'Кор', obliques: 'Кор', lats: 'Леђа', upperback: 'Леђа', erectors: 'Леђа', glutemax: 'Глутеус', glutemed: 'Глутеус',
+  quads: 'Предња ложа', hams: 'Задња ложа', adductors: 'Адуктори', calves: 'Листови', tibialis: 'Листови' };
+const DELT = { deltant: 'Предње раме', deltmid: 'Средње раме', deltpost: 'Задње раме' };
+const catOf = (zone, muscleId) => (zone === 'delts' ? DELT[muscleId] || 'Средње раме' : ZONE_GROUP[zone] || null);
 
 /** Нијанса сиве за напредак у %: нема података = врло свијетло, пад = свијетло, раст = тамније. */
 export function shadeFor(pct, max) {
@@ -35,7 +39,7 @@ export async function renderProgressFigure(pct, { w = 300, h = 560, sets = {} } 
   const max = Math.max(1, ...Object.values(pct).filter((v) => v !== null && v > 0));
   const byCat = new Map();
   for (const m of body.pickables.muscle) {
-    const cat = catOf(m.userData.zone);
+    const cat = catOf(m.userData.zone, m.userData.muscleId);
     const col = new THREE.Color(cat ? (pct[cat] === null && sets[cat] ? shadeFor(0, max) : shadeFor(pct[cat] ?? null, max)) : '#ececec');
     m.material.color.copy(col); m.material.emissive.set('#000000'); m.material.emissiveIntensity = 0;
     m.material.roughness = 0.7;

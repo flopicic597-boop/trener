@@ -3,6 +3,7 @@
 import { fmtNum, fmtDate } from '../lib/util.js';
 import { STATUS } from '../domain/rules.js';
 import { fmtTempo } from '../domain/rules.js';
+import { muscleOf } from '../data/muscle-groups.js';
 import { TYPE_LABEL } from '../data/exercises-seed.js';
 import { PAY_METHODS } from '../domain/membership.js';
 import { FINDING_KINDS, paramName, effRef, refStatus } from '../domain/findings.js';
@@ -26,10 +27,10 @@ export function dailyCsv(rows) {
 
 /** Детаљне серије: један ред по серији */
 export function setsCsv(rows) {
-  const header = ['Датум', 'Клијент', 'Програм', 'Статус тренинга', 'Вјежба', 'Врста', 'Серија', 'План понављања', 'План кг', 'План трајања (с)', 'Понављања', 'Трајање (с)', 'Темпо', 'Пауза (сек.)', 'Оптерећење (кг)', 'Завршено', 'Напомена'];
+  const header = ['Датум', 'Клијент', 'Програм', 'Статус тренинга', 'Вјежба', 'Врста', 'Серија', 'План понављања', 'План кг', 'План трајања (с)', 'Понављања', 'Трајање (с)', 'Темпо', 'Пауза (сек.)', 'Оптерећење (кг)', 'Удаљеност (km)', 'Просјечни пулс', 'Зона пулса', 'Мишићна група', 'Завршено', 'Напомена'];
   return toCsv(header, rows.map((r) => [
     fmtDate(r.session.date), r.clientName, r.session.programName || '', STATUS[r.session.status], r.exercise?.name || '?', TYPE_LABEL[r.exercise?.type] || '',
-    r.set.position + 1, r.set.planReps, r.set.planWeightKg, r.set.planDurationSec, r.set.reps, r.set.durationSec, fmtTempo(r.set.tempo), r.set.restSec, r.set.weightKg,
+    r.set.position + 1, r.set.planReps, r.set.planWeightKg, r.set.planDurationSec, r.set.reps, r.set.durationSec, fmtTempo(r.set.tempo), r.set.restSec, r.set.weightKg, r.set.distanceKm ?? null, r.set.avgHr ?? null, r.set.zone ?? null, muscleOf(r.exercise) || '',
     r.set.done ? 'да' : 'не', r.set.note || '',
   ]));
 }

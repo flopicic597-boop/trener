@@ -4,7 +4,9 @@ import { esc, today, addDays, fmtDate, fmtNum, fmtInt, isValidDate, sortBy } fro
 import { sessionSeries, completedPerBucket, exerciseSeries, periodSummary, previousPeriod, progressFindings } from '../../domain/stats.js';
 import { lineChart, barChart, dataTable, chartCard, bindChartToggles, NO_DATA } from '../../charts/charts.js';
 import { MOOD_LABEL } from '../../domain/rules.js';
-import { personalRecords, e1rmSeries, weeklyLoad, acwr, attendance, setsByCategory } from '../../domain/assessment.js';
+import { personalRecords, e1rmSeries, weeklyLoad, acwr, attendance, setsByMuscle, ageAt } from '../../domain/assessment.js';
+import { cardioSummary, ZONES, hrMax, zoneRange } from '../../domain/cardio.js';
+import { weekStart } from '../../lib/util.js';
 
 const PERIODS = [['28', '4 седмице'], ['91', '3 мјесеца'], ['182', '6 мјесеци'], ['365', '12 мјесеци'], ['custom', 'Прилагођено']];
 const st = { p: '28', from: null, to: null, ex: null, bucket: 'week' };
@@ -60,7 +62,7 @@ export function findingsHtml(findings) {
 /** Напредак једног клијента (картица у профилу) */
 export async function renderClientProgress(root, clientId) {
   const rerender = () => renderClientProgress(root, clientId);
-  const [sessions, sets, exMap] = await Promise.all([repo.listSessions({ clientId }), repo.listSets({ clientId }), repo.exerciseMap()]);
+  const [sessions, sets, exMap, client] = await Promise.all([repo.listSessions({ clientId }), repo.listSets({ clientId }), repo.exerciseMap(), repo.getClient(clientId)]);
   const { from, to } = period();
   const prevP = previousPeriod(from, to);
   const cur = periodSummary(sessions, sets, exMap, from, to);
@@ -115,7 +117,7 @@ export async function renderClientProgress(root, clientId) {
     <a class="banner" href="#/klijent/${clientId}/karton" style="text-decoration:none;color:inherit"><div style="flex:1"><b>Напредак по мјесецима</b> — маса, маст, мишићи, снага (1RM), обим и долазност мјесец по мјесец налазе се у картону клијента.</div><span class="btn sm">Картон</span></a>
     <section class="card pad stack"><h3>Поређење са претходним периодом</h3>${comparisonHtml(cur, prev)}</section>
     <section class="card pad stack"><h3>Конкретне промјене</h3>${findingsHtml(findings)}</section>
-    ${extraHtml(sessions, sets, exMap, from, to)}
+    ${extraHtml(sessions, sets, exMap, from, to, client)}
     <div class="grid2">
       ${chartCard('mood', 'Расположење (1–5)', lineChart([{ name: 'Расположење', points: mood.map((p) => ({ x: p.date, y: p.value })) }], { from, to, yMin: 1, yMax: 5, label: 'Расположење' }),
         dataTable(['Датум', 'Расположење'], mood.map((p) => [fmtDate(p.date), `${p.value} – ${MOOD_LABEL[p.value]}`])))}
@@ -162,14 +164,15 @@ export async function render(main) {
 }
 
 /** Рекорди, оптерећење (sRPE) и ACWR, присуство и серије по мишићној групи */
-function extraHtml(sessions, sets, exMap, from, to) {
+function extraHtml(sessions, sets, exMap, from, to, client = null) {
   const sesById = new Map(sessions.map((x) => [x.id, x]));
   const prs = personalRecords(sets, sesById).filter((r) => exMap.get(r.exerciseId)?.type === 'load').sort((a, b) => (b.best1rmDate || '').localeCompare(a.best1rmDate || ''));
   const day = today();
   const ac = acwr(sessions, day > to ? to : day);
   const wl = weeklyLoad(sessions.filter((x) => x.date >= from && x.date <= to));
   const att = attendance(sessions, from, to, day);
-  const cats = Object.entries(setsByCategory(sets, exMap, sesById, from, to)).sort((a, b) => b[1] - a[1]);
+  const cats = Object.entries(setsByMuscle(sets, exMap, sesById, from, to)).sort((a, b) => b[1] - a[1]);
+  const totalSets = cats.reduce((a, [, n]) => a + n, 0);
   const weeks = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 864e5 / 7));
   const rec = ['soreness', 'energy', 'stress'].map((k) => { const v = sessions.filter((x) => x.date >= from && x.date <= to && typeof x[k] === 'number').map((x) => x[k]); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; });
   const acTxt = !ac ? 'Нема довољно података (потребне бар 3 седмице тренинга са унесеним напором RPE и трајањем).'
@@ -184,10 +187,47 @@ function extraHtml(sessions, sets, exMap, from, to) {
       </div></section>
     ${chartCard('load', 'Седмично оптерећење (RPE × минуте)', barChart(wl.map((p) => ({ label: fmtDate(p.x).slice(0, 6), value: p.y }))), dataTable(['Седмица од', 'Оптерећење'], wl.map((p) => [fmtDate(p.x), p.y])), `<div class="banner ${ac?.level === 'high' ? 'bad' : 'info'} small"><div>${acTxt}</div></div>`)}
     <section class="card pad stack"><h3>Серије по мишићној групи</h3>
-      ${cats.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Категорија</th><th class="r">Завршених серија</th><th class="r">Просјечно седмично</th></tr></thead><tbody>
-        ${cats.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="r num">${n}</td><td class="r num">${fmtNum(n / weeks, 1)}</td></tr>`).join('')}</tbody></table></div>
+      ${cats.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Мишићна група</th><th class="r">Завршених серија</th><th class="r">Удио</th><th class="r">Просјечно седмично</th></tr></thead><tbody>
+        ${cats.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="r num">${n}</td><td class="r num">${fmtNum((n / totalSets) * 100, 0)} %</td><td class="r num">${fmtNum(n / weeks, 1)}</td></tr>`).join('')}</tbody></table></div>
         <p class="small muted">Велика разлика између група (нпр. много груди, мало леђа) указује на неравнотежу у програму.</p>` : NO_DATA}</section>
+    ${cardioHtml(sessions, sets, exMap, from, to, client)}
     <section class="card pad stack"><h3>Лични рекорди (свих времена)</h3>
       ${prs.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Вјежба</th><th class="r">Процијењени 1RM</th><th>Датум</th><th class="r">Највећа тежина</th><th>Датум</th></tr></thead><tbody>
         ${prs.map((r) => `<tr><td>${esc(exMap.get(r.exerciseId)?.name || '?')}</td><td class="r num"><b>${r.best1rm === null ? '—' : fmtNum(r.best1rm, 1) + ' kg'}</b></td><td class="num">${fmtDate(r.best1rmDate)}</td><td class="r num">${fmtNum(r.bestKg)} kg × ${r.bestKgReps}</td><td class="num">${fmtDate(r.bestKgDate)}</td></tr>`).join('')}</tbody></table></div>` : NO_DATA}</section>`;
+}
+
+/** Кардио: вријеме, удаљеност, пулс, минуте по зонама, по седмицама и по врсти кардија */
+function cardioHtml(sessions, sets, exMap, from, to, client) {
+  const max = hrMax(ageAt(client?.birthDate, to));
+  const C = cardioSummary({ sets, sessions, exMap, from, to, hrmax: max });
+  const prevP = previousPeriod(from, to);
+  const P = cardioSummary({ sets, sessions, exMap, from: prevP.from, to: prevP.to, hrmax: max });
+  if (!C.minutes && !P.minutes) return `<section class="card pad stack"><h3>Кардио</h3><p class="small muted">У периоду нема урађеног кардија. Кардио вјежбе (категорија „Кардио“) у тренингу имају поља за трајање, удаљеност, просјечни пулс и зону; у програму се задају трајање, удаљеност и зона.</p></section>`;
+  // минуте по седмицама
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const wk = new Map();
+  for (let d = weekStart(from); d <= to; d = addDays(d, 7)) wk.set(d, 0);
+  for (const x of sets) {
+    const s = byId.get(x.sessionId); const e = exMap.get(x.exerciseId);
+    if (x.done !== 1 || x.deleted || !s || s.status === 'skipped' || s.date < from || s.date > to || e?.category !== 'Кардио') continue;
+    const w = weekStart(s.date); wk.set(w, (wk.get(w) || 0) + (x.durationSec > 0 ? x.durationSec / 60 : 0));
+  }
+  const weeks = [...wk.entries()].map(([d, m]) => ({ label: fmtDate(d).slice(0, 6), value: Math.round(m) }));
+  const dl = (a, b, u) => (b ? `<div class="small ${a > b ? 'up' : a < b ? 'down' : 'same'}">${a >= b ? '+' : ''}${fmtNum(a - b, u === 'km' ? 1 : 0)} ${u} у односу на претходни</div>` : '');
+  const zoneTot = C.zones.reduce((a, b) => a + b, 0);
+  return `<section class="card pad stack"><h3>Кардио</h3>
+      <div class="cmp">
+        <div class="c"><div class="lbl">Тренинга са кардиом</div><div class="v">${C.sessions}</div><div class="small muted">Претходно: ${P.sessions}</div></div>
+        <div class="c"><div class="lbl">Укупно вријеме</div><div class="v">${fmtInt(C.minutes)} мин</div>${dl(C.minutes, P.minutes, 'мин')}</div>
+        <div class="c"><div class="lbl">Удаљеност</div><div class="v">${C.km ? fmtNum(C.km, 1) + ' km' : '—'}</div>${C.km || P.km ? dl(C.km, P.km, 'km') : ''}</div>
+        <div class="c"><div class="lbl">Просјечни пулс</div><div class="v">${C.avgHr ?? '—'}</div><div class="small muted">${max ? 'процијењени макс. ' + max : 'отк/мин'}</div></div>
+      </div>
+      <div class="grid2">
+        <div><div class="lbl">Минуте по зонама пулса</div>${barChart(ZONES.map((Z, i) => ({ label: 'зона ' + Z.z, value: C.zones[i] })), { height: 170, label: 'Минуте по зонама' })}
+          <p class="small muted">${ZONES.map((Z, i) => { const r = zoneRange(Z.z, max); return `<b>зона ${Z.z}</b> ${Z.name.toLowerCase()}${r ? ' (' + r.lo + '–' + r.hi + ')' : ''}: ${C.zones[i]} мин${zoneTot ? ' (' + Math.round((C.zones[i] / zoneTot) * 100) + ' %)' : ''}`; }).join(' · ')}${C.noZone ? ` · без зоне: ${C.noZone} мин` : ''}</p></div>
+        <div><div class="lbl">Минуте кардија по седмицама</div>${barChart(weeks, { height: 170, label: 'Кардио по седмицама' })}</div>
+      </div>
+      ${C.byEx.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Врста кардија</th><th class="r">Минута</th><th class="r">km</th><th class="r">Просјечни пулс</th><th class="r">Серија</th></tr></thead><tbody>
+        ${C.byEx.map((r) => `<tr><td>${esc(exMap.get(r.exerciseId)?.name || '?')}</td><td class="r num">${fmtInt(r.minutes)}</td><td class="r num">${r.km ? fmtNum(r.km, 1) : '—'}</td><td class="r num">${r.avgHr ?? '—'}</td><td class="r num">${r.sets}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <p class="small muted">Зона се рачуна из унесене зоне, а ако није унесена — из просјечног пулса и процијењеног максималног пулса (208 − 0,7 × године).</p></section>`;
 }

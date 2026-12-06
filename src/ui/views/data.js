@@ -194,7 +194,7 @@ async function importFlow(obj, done) {
   const ctx = { clientName: (id) => fullName(clients.get(id)), exName: (id) => exs.get(id)?.name || '?' };
   const LBL = { firstName: 'Име', lastName: 'Презиме', startDate: 'Почетак', goal: 'Циљ', note: 'Напомена', phone: 'Телефон', email: 'Е-пошта', archived: 'Архивиран', deleted: 'Обрисан',
     name: 'Назив', category: 'Категорија', type: 'Врста', date: 'Датум', time: 'Вријеме', programName: 'Програм', status: 'Статус', mood: 'Расположење', sleep: 'Сан',
-    reps: 'Понављања', weightKg: 'Кг', durationSec: 'Трајање (с)', tempo: 'Темпо', restSec: 'Пауза', done: 'Завршено', position: 'Редни број', planReps: 'План пон.', planWeightKg: 'План кг', planDurationSec: 'План трајања',
+    reps: 'Понављања', weightKg: 'Кг', durationSec: 'Трајање (с)', tempo: 'Темпо', restSec: 'Пауза', done: 'Завршено', position: 'Редни број', planReps: 'План пон.', planWeightKg: 'План кг', planDurationSec: 'План трајања', distanceKm: 'Удаљеност (km)', planDistanceKm: 'План удаљености', avgHr: 'Просјечни пулс', zone: 'Зона пулса', planZone: 'План зоне', muscle: 'Мишићна група',
     paidDate: 'Датум уплате', amount: 'Износ', periodFrom: 'Плаћено од', periodTo: 'Плаћено до', method: 'Начин', kind: 'Врста', title: 'Назив налаза', size: 'Величина' };
   const SKIP = ['data', 'values', 'text', 'findingId', 'mime', 'id', 'createdAt', 'updatedAt', 'items', 'clientId', 'sessionId', 'sessionExerciseId', 'exerciseId', 'programId', 'demo', 'builtin'];
   const fmtRec = (t, r, other) => {

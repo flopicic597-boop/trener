@@ -17,7 +17,7 @@ export class ValidationError extends Error {
 }
 const check = (errs) => { if (Object.keys(errs).length) throw new ValidationError(errs); };
 const live = (r) => r && !r.deleted;
-const PLAN_FIELDS = ['planReps', 'planWeightKg', 'planDurationSec'];
+const PLAN_FIELDS = ['planReps', 'planWeightKg', 'planDurationSec', 'planDistanceKm', 'planZone'];
 
 export function createRepo(db) {
   const stamp = (rec, isNew) => {
@@ -110,7 +110,7 @@ export function createRepo(db) {
         if (!it.id) it.id = uid();
         for (const s of it.sets) {
           if (s.tempo) { const t = normalizeTempo(s.tempo); if (t === false) throw new ValidationError({ tempo: 'Темпо у облику 3-1-1-0.' }); s.tempo = t; }
-          const errs = validateSet({ reps: s.reps, weightKg: s.weightKg, durationSec: s.durationSec, restSec: s.restSec });
+          const errs = validateSet({ reps: s.reps, weightKg: s.weightKg, durationSec: s.durationSec, restSec: s.restSec, distanceKm: s.distanceKm ?? null, zone: s.zone ?? null });
           check(errs);
         }
       }
@@ -188,7 +188,8 @@ export function createRepo(db) {
         await put('sets', {
           id: uid(), sessionId: session.id, sessionExerciseId: se.id, clientId: session.clientId, exerciseId, position: i++,
           planReps: p.reps ?? null, planWeightKg: p.weightKg ?? null, planDurationSec: p.durationSec ?? null,
-          reps: null, weightKg: null, durationSec: null,
+          planDistanceKm: p.distanceKm ?? null, planZone: p.zone ?? null,
+          reps: null, weightKg: null, durationSec: null, distanceKm: null, avgHr: null, zone: null,
           tempo: p.tempo ?? null, restSec: p.restSec ?? null, done: 0, note: '',
         }, true);
       }
@@ -219,6 +220,7 @@ export function createRepo(db) {
         for (const e of full.exercises) {
           const plan = e.sets.map((st) => ({
             reps: st.reps ?? st.planReps, weightKg: st.weightKg ?? st.planWeightKg, durationSec: st.durationSec ?? st.planDurationSec,
+            distanceKm: st.distanceKm ?? st.planDistanceKm ?? null, zone: st.zone ?? st.planZone ?? null,
             tempo: st.tempo, restSec: st.restSec,
           }));
           await repo._addExerciseRows(s, e.exerciseId, pos++, plan, e.note);
@@ -233,7 +235,7 @@ export function createRepo(db) {
         name, clientId,
         items: full.exercises.map((e) => ({
           exerciseId: e.exerciseId, note: e.note || '',
-          sets: e.sets.map((st) => ({ reps: st.reps ?? st.planReps, weightKg: st.weightKg ?? st.planWeightKg, durationSec: st.durationSec ?? st.planDurationSec, tempo: st.tempo, restSec: st.restSec })),
+          sets: e.sets.map((st) => ({ reps: st.reps ?? st.planReps, weightKg: st.weightKg ?? st.planWeightKg, durationSec: st.durationSec ?? st.planDurationSec, distanceKm: st.distanceKm ?? st.planDistanceKm ?? null, zone: st.zone ?? st.planZone ?? null, tempo: st.tempo, restSec: st.restSec })),
         })),
       });
     },
@@ -277,7 +279,9 @@ export function createRepo(db) {
         id: uid(), sessionId: se.sessionId, sessionExerciseId: seId, clientId: se.clientId, exerciseId: se.exerciseId,
         position: last ? last.position + 1 : 0,
         planReps: src?.planReps ?? null, planWeightKg: src?.planWeightKg ?? null, planDurationSec: src?.planDurationSec ?? null,
+        planDistanceKm: src?.planDistanceKm ?? null, planZone: src?.planZone ?? null,
         reps: src?.reps ?? null, weightKg: src?.weightKg ?? null, durationSec: src?.durationSec ?? null,
+        distanceKm: src?.distanceKm ?? null, avgHr: src?.avgHr ?? null, zone: src?.zone ?? null,
         tempo: src?.tempo ?? last?.tempo ?? null, restSec: src?.restSec ?? last?.restSec ?? null, done: 0, note: '',
       };
       if (src) {
@@ -313,6 +317,7 @@ export function createRepo(db) {
       const p = sets[i - 1];
       return repo.updateSet(id, {
         reps: p.reps ?? p.planReps, weightKg: p.weightKg ?? p.planWeightKg, durationSec: p.durationSec ?? p.planDurationSec,
+        distanceKm: p.distanceKm ?? p.planDistanceKm ?? null, avgHr: p.avgHr ?? null, zone: p.zone ?? p.planZone ?? null,
         tempo: p.tempo, restSec: p.restSec,
       });
     },

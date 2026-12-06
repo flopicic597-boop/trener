@@ -106,6 +106,12 @@ export const SET_NUM_FIELDS = {
   durationSec: { label: 'Трајање', max: 86400 },
   planDurationSec: { label: 'План трајања', max: 86400 },
   restSec: { label: 'Пауза', max: 3600 },
+  // кардио
+  distanceKm: { label: 'Удаљеност', max: 1000 },
+  planDistanceKm: { label: 'План удаљености', max: 1000 },
+  avgHr: { label: 'Просјечни пулс', max: 250, integer: true },
+  zone: { label: 'Зона пулса', max: 5, integer: true },
+  planZone: { label: 'План зоне', max: 5, integer: true },
 };
 
 export function validateSet(s) {

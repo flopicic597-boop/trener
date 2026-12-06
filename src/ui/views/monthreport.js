@@ -7,6 +7,8 @@ import { monthReport, prevMonth, mainKey, monthNarrative } from '../../domain/do
 import { paramSeries, PARAM } from '../../domain/findings.js';
 import { lineChart, barChart } from '../../charts/charts.js';
 import { FIG_CATS, shadeFor } from '../../body/progressfig.js';
+import { ageAt } from '../../domain/assessment.js';
+import { ZONES, hrMax, zoneRange } from '../../domain/cardio.js';
 
 const st = { comment: {} };
 const MONTHS_LOC = ['јануару', 'фебруару', 'марту', 'априлу', 'мају', 'јуну', 'јулу', 'августу', 'септембру', 'октобру', 'новембру', 'децембру'];
@@ -24,7 +26,11 @@ export async function render(main, [clientId, month]) {
   const m = /^\d{4}-\d{2}$/.test(month || '') ? month : prevMonth(day);
   const mi = Number(m.slice(5)) - 1;
   const [sessions, sets, exMap, findings] = await Promise.all([repo.listSessions({ clientId }), repo.listSets({ clientId }), repo.exerciseMap(), repo.listFindings({ clientId })]);
-  const R = monthReport({ findings, sessions, sets, exMap, month: m, goal: c.goal, today: day });
+  const hrmax = hrMax(ageAt(c.birthDate, addMonths(m + '-01', 1)));
+  const R = monthReport({ findings, sessions, sets, exMap, month: m, goal: c.goal, today: day, hrmax });
+  const C = R.cardio, CP = R.cardioPrev;
+  const cDelta = (a, b, u, d = 0) => (!b ? '' : Math.abs(a - b) < (d ? 0.05 : 0.5) ? '<span class="doc-hint">као прошли мјесец</span>' : `<span class="doc-hint">${a > b ? '+' : '−'}${fmtNum(Math.abs(a - b), d)} ${u} у односу на прошли мјесец</span>`);
+  const zTot = C.zones.reduce((a, b) => a + b, 0);
   const go = (k) => { location.hash = `#/mjesecni/${clientId}/${addMonths(m + '-01', k).slice(0, 7)}`; };
   const ckey = c.id + m;
   const summary = monthNarrative(R, MONTHS_LOC[mi]);
@@ -87,21 +93,33 @@ export async function render(main, [clientId, month]) {
         ${bodyCharts.length ? `<div class="doc-charts">${bodyCharts.join('')}</div>` : ''}
         ${otherBody.length ? `<h3>Остала мјерења</h3>${bodyTable(otherBody)}` : ''}</section>` : `<section class="doc-sec"><h2>Мјерења тијела</h2><p class="doc-note">У овом мјесецу није било мјерења тијела.</p>${bodyCharts.length ? `<div class="doc-charts">${bodyCharts.join('')}</div>` : ''}</section>`}
 
-      ${hasFig ? `<section class="doc-sec doc-fig-sec"><h2>Рад по мишићним партијама</h2>
+      ${hasFig ? `<section class="doc-sec doc-fig-sec"><h2>Рад по мишићним групама</h2>
         <div class="doc-fig" id="docfig"><p class="doc-note">Учитавам 3Д модел тијела…</p></div>
         <div class="doc-legend"><span><i style="background:${shadeFor(figMax, figMax)}"></i>више серија</span><span><i style="background:${shadeFor(figMax / 3, figMax)}"></i>мање серија</span><span><i style="background:${shadeFor(null, figMax)}"></i>без вјежби у мјесецу</span></div>
-        <p class="doc-note">Проценат = удио серија те партије у свим урађеним серијама у мјесецу (свих ${R.setsDone} = 100 %). Макс. = највећа подигнута килажа у мјесецу у вјежбама те партије.</p></section>` : ''}
+        <p class="doc-note">Проценат = удио серија те мишићне групе у свим серијама вјежби снаге у мјесецу (свих ${R.strengthSets} = 100 %; кардио се рачуна засебно). Макс. = највећа подигнута килажа у мјесецу у вјежбама те групе.</p></section>` : ''}
 
       <section class="doc-sec"><h2>Процјена</h2>
         <div class="doc-two">
-          <div>${grp.length ? `<table class="dt"><thead><tr><th>Мишићна партија</th><th class="n">Серије</th><th class="n">Удио</th><th class="n">Макс. kg</th><th class="n">Рекорди</th></tr></thead><tbody>
+          <div>${grp.length ? `<table class="dt"><thead><tr><th>Мишићна група</th><th class="n">Серије</th><th class="n">Удио</th><th class="n">Макс. kg</th><th class="n">Рекорди</th></tr></thead><tbody>
             ${grp.map((g) => `<tr><td><b>${esc(g.name)}</b></td><td class="n">${g.sets}</td><td class="n"><b>${g.sharePct === null ? '—' : fmtNum(g.sharePct, 0) + ' %'}</b></td><td class="n">${g.maxKg ? fmtNum(g.maxKg, 1) : '—'}</td><td class="n">${g.prs ? '★ ' + g.prs : '—'}</td></tr>`).join('')}
-            <tr class="tot"><td>Укупно</td><td class="n"><b>${R.setsDone || 0}</b></td><td class="n"><b>100 %</b></td><td colspan="2"></td></tr></tbody></table>
-            <p class="doc-note">Удио = проценат свих урађених серија у мјесецу. Макс. kg = највећа килажа у мјесецу.</p>` : '<p class="doc-note">У овом мјесецу нема урађених серија.</p>'}</div>
+            <tr class="tot"><td>Укупно</td><td class="n"><b>${R.strengthSets || 0}</b></td><td class="n"><b>100 %</b></td><td colspan="2"></td></tr></tbody></table>
+            <p class="doc-note">Удио = проценат свих серија вјежби снаге у мјесецу. Макс. kg = највећа килажа у мјесецу.</p>` : '<p class="doc-note">У овом мјесецу нема урађених серија.</p>'}</div>
           <div>${self.length || R.avg.sleep !== null ? `<table class="dt"><tbody>${self.map(([k, l, h]) => `<tr><td>${l} <span class="doc-hint">${h}</span></td><td class="n"><b>${fmtNum(R.avg[k], 1)}</b> / 5</td></tr>`).join('')}${R.avg.sleep !== null ? `<tr><td>Сан <span class="doc-hint">просјек по ноћи</span></td><td class="n"><b>${fmtNum(R.avg.sleep, 1)}</b> h</td></tr>` : ''}</tbody></table>` : '<p class="doc-note">Нема унесених оцјена енергије, бола, стреса и сна.</p>'}
             <table class="dt"><tbody>${R.minutes ? `<tr><td>Вријеме тренинга</td><td class="n"><b>${fmtNum(R.minutes / 60, 1)}</b> h</td></tr>` : ''}<tr><td>Пропуштено тренинга</td><td class="n"><b>${R.missed + R.skipped}</b></td></tr></tbody></table>
             <figure><figcaption>Одржани тренинзи по мјесецима</figcaption>${barChart(R.history.map((h) => ({ label: MONTHS[Number(h.ym.slice(5)) - 1].slice(0, 3), value: h.done, cls: h.ym === m ? '' : 'prev' })), { height: 130, label: 'Тренинзи по мјесецима' })}</figure></div>
         </div></section>
+
+      ${C.minutes || CP.minutes ? `<section class="doc-sec doc-cardio"><h2>Кардио</h2>
+        <div class="doc-two">
+          <div><table class="dt"><tbody>
+            <tr><td>Тренинга са кардиом</td><td class="n"><b>${C.sessions}</b></td></tr>
+            <tr><td>Укупно вријеме ${cDelta(C.minutes, CP.minutes, 'мин')}</td><td class="n"><b>${C.minutes}</b> мин</td></tr>
+            ${C.km || CP.km ? `<tr><td>Удаљеност ${cDelta(C.km, CP.km, 'km', 1)}</td><td class="n"><b>${fmtNum(C.km, 1)}</b> km</td></tr>` : ''}
+            ${C.avgHr ? `<tr><td>Просјечни пулс${hrmax ? ` <span class="doc-hint">процијењени макс. ${hrmax}</span>` : ''}</td><td class="n"><b>${C.avgHr}</b> отк/мин</td></tr>` : ''}
+          </tbody></table></div>
+          <div><figure><figcaption>Минуте по зонама пулса</figcaption>${barChart(ZONES.map((Z, i) => ({ label: 'зона ' + Z.z, value: C.zones[i] })), { height: 130, label: 'Минуте по зонама пулса' })}</figure>
+            <p class="doc-note">${ZONES.map((Z, i) => { const r = zoneRange(Z.z, hrmax); return `зона ${Z.z} (${Z.name.toLowerCase()})${r ? ' ' + r.lo + '–' + r.hi : ''}${zTot ? ' — ' + Math.round((C.zones[i] / zTot) * 100) + ' %' : ''}`; }).join(' · ')}${C.noZone ? ` · без зоне: ${C.noZone} мин` : ''}</p></div>
+        </div></section>` : ''}
 
       <section class="doc-sec doc-comment" id="cmout">${st.comment[ckey] ? `<h2>Коментар тренера</h2><p>${esc(st.comment[ckey]).replace(/\n/g, '<br>')}</p>` : ''}</section>
 
@@ -129,6 +147,7 @@ async function drawFigure(box, pct, sets = {}, kg = {}) {
       for (const [k, arr] of Object.entries(cols)) {
         arr.sort((p, q) => p.y - q.y); let last = -1e9;
         for (const a of arr) {
+          if (!sets[a.cat]) continue; // ознаке само за трениране групе
           const y = Math.max(a.y, last + 84); last = y;
           const v2 = pct[a.cat]; const t = v2 === null || !sets[a.cat] ? 'без вјежби' : fmtNum(v2, 0) + ' % серија'; const t2 = kg[a.cat] ? 'макс. ' + fmtNum(kg[a.cat], 1) + ' kg' : '';
           const tx = k === 'L' ? M - 12 : M + F.w + 12, anc = k === 'L' ? 'end' : 'start';

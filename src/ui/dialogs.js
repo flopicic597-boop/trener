@@ -2,23 +2,25 @@
 import { repo, openModal, closeModal, toast, katStyle, fullName } from './core.js';
 import { esc, normSearch, today, isValidDate, isValidTime } from '../lib/util.js';
 import { TYPE_LABEL, TYPE_SHORT } from '../data/exercises-seed.js';
-import { MUSCLE_GROUPS, muscleOf, guessMuscle, BUILTIN_MUSCLE, secondaryOf } from '../data/muscle-groups.js';
+import { MUSCLE_FAMILIES, familyOf, subLabel, muscleOf, guessMuscle, BUILTIN_MUSCLE, secondaryOf } from '../data/muscle-groups.js';
 
 /** Избор вјежбе додиром. onPick(exercise) */
 export async function pickExercise(onPick, { title = 'Изабери вјежбу' } = {}) {
   const [all, opts] = await Promise.all([repo.listExercises(), repo.getOptions()]);
-  const st = { q: '', kat: '', mg: '' };
+  const st = { q: '', kat: '', fam: '', mg: '' };
   const m = openModal({
     title, wide: true,
     body: `<div class="toolbar"><div class="grow field"><label for="exq">Претрага</label><input id="exq" class="inp" type="search" placeholder="нпр. чучањ, cucanj, потисак" autofocus autocomplete="off"></div>
       <button class="btn" id="exnew">+ Нова вјежба</button></div>
-      <div class="chips" id="exm"><span class="lbl">Мишићна група:</span><button class="qchip on" data-m="">Све</button>${[...MUSCLE_GROUPS, 'Кардио', 'Мобилност'].map((k) => `<button class="qchip" data-m="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+      <div class="chips" id="exf"><span class="lbl">Партија:</span><button class="qchip on" data-f="">Све</button>${[...MUSCLE_FAMILIES.map(([x]) => x), 'Кардио', 'Мобилност'].map((k) => `<button class="qchip" data-f="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+      <div class="chips" id="exm" hidden></div>
       <div class="list card" id="exl" style="max-height:52vh;overflow:auto"></div>`,
   });
   const draw = () => {
     const q = normSearch(st.q);
     const grp = (e) => muscleOf(e) || (e.category === 'Кардио' || e.category === 'Мобилност' ? e.category : null);
-    const list = all.filter((e) => (!st.mg || grp(e) === st.mg) && (!q || normSearch(e.name).includes(q)));
+    const fam = (e) => familyOf(grp(e)) || grp(e);
+    const list = all.filter((e) => (!st.fam || fam(e) === st.fam) && (!st.mg || grp(e) === st.mg) && (!q || normSearch(e.name).includes(q)));
     m.querySelector('#exl').innerHTML = list.length
       ? list.map((e) => `<button class="litem" style="all:unset;display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);min-height:56px;cursor:pointer" data-id="${e.id}">
           <span class="grow" style="flex:1"><b>${esc(e.name)}</b> ${grp(e) ? `<span class="chip mg">${esc(grp(e))}</span>` : `<span class="chip bad">без мишићне групе</span>`}</span>
@@ -27,7 +29,16 @@ export async function pickExercise(onPick, { title = 'Изабери вјежб�
   };
   draw();
   m.querySelector('#exq').oninput = (e) => { st.q = e.target.value; draw(); };
-  m.querySelectorAll('#exm .qchip').forEach((b) => (b.onclick = () => { st.mg = b.dataset.m; m.querySelectorAll('#exm .qchip').forEach((x) => x.classList.toggle('on', x === b)); draw(); }));
+  const subs = m.querySelector('#exm');
+  m.querySelectorAll('#exf .qchip').forEach((b) => (b.onclick = () => {
+    st.fam = b.dataset.f; st.mg = '';
+    m.querySelectorAll('#exf .qchip').forEach((x) => x.classList.toggle('on', x === b));
+    const gs = (MUSCLE_FAMILIES.find(([x]) => x === st.fam) || [null, []])[1];
+    subs.hidden = gs.length < 2;
+    subs.innerHTML = gs.length < 2 ? '' : `<span class="lbl">Подгрупа:</span><button class="qchip on" data-m="">Све</button>${gs.map((g) => `<button class="qchip" data-m="${esc(g)}">${esc(subLabel(g))}</button>`).join('')}`;
+    draw();
+  }));
+  subs.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; st.mg = b.dataset.m; subs.querySelectorAll('.qchip').forEach((x) => x.classList.toggle('on', x === b)); draw(); };
   m.querySelector('#exl').onclick = (e) => {
     const b = e.target.closest('[data-id]'); if (!b) return;
     const ex = all.find((x) => x.id === b.dataset.id);
@@ -47,8 +58,8 @@ export async function exerciseForm(ex, onSaved, presetName = '') {
     body: `<form class="fgrid" id="ef">
       <div class="field full"><label for="en">Назив *</label><input id="en" class="inp" name="name" value="${esc(e.name)}" autofocus autocomplete="off"></div>
       <div class="field"><label for="ek">Категорија</label><select id="ek" class="inp" name="category">${opts.categories.map((k) => `<option ${k === e.category ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select></div>
-      <div class="field"><label for="em">Мишићна група</label><select id="em" class="inp" name="muscle"><option value="">Аутоматски${autoMg ? ' (' + esc(autoMg) + ')' : ''}</option>${MUSCLE_GROUPS.map((k) => `<option ${k === e.muscle ? 'selected' : ''}>${esc(k)}</option>`).join('')}<option value="-" ${e.muscle === '-' ? 'selected' : ''}>Без групе (кардио, мобилност)</option></select></div>
-      <div class="field full"><label>Помоћне мишићне групе <span class="muted small">(серија се рачуна и њима, као пола серије)</span></label><div class="chips" id="em2">${MUSCLE_GROUPS.map((k) => `<label class="chip"><input type="checkbox" value="${esc(k)}" ${sec.includes(k) ? 'checked' : ''}> ${esc(k)}</label>`).join('')}</div></div>
+      <div class="field"><label for="em">Мишићна група</label><select id="em" class="inp" name="muscle"><option value="">Аутоматски${autoMg ? ' (' + esc(autoMg) + ')' : ''}</option>${MUSCLE_FAMILIES.map(([fm, gs]) => `<optgroup label="${esc(fm)}">${gs.map((k) => `<option value="${esc(k)}" ${k === e.muscle ? 'selected' : ''}>${esc(subLabel(k))}</option>`).join('')}</optgroup>`).join('')}<option value="-" ${e.muscle === '-' ? 'selected' : ''}>Без групе (кардио, мобилност)</option></select></div>
+      <div class="field full"><label>Помоћне мишићне групе <span class="muted small">(серија се рачуна и њима, као пола серије)</span></label><div id="em2" class="stack" style="gap:6px">${MUSCLE_FAMILIES.map(([fm, gs]) => `<div class="chips"><span class="lbl" style="min-width:64px">${esc(fm)}:</span>${gs.map((k) => `<label class="chip"><input type="checkbox" value="${esc(k)}" ${sec.includes(k) ? 'checked' : ''}> ${esc(subLabel(k))}</label>`).join('')}</div>`).join('')}</div></div>
       <div class="field"><label>Како се мјери</label><div class="seg" id="et">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button type="button" data-t="${k}" class="${k === e.type ? 'on' : ''}">${v}</button>`).join('')}</div></div>
       <p class="small muted full">„Спољно оптерећење“: уносе се понављања и килограми, рачуна се обим. „Сопствена тежина“: понављања (килограми само као додатак, не рачуна се обим). „Трајање“: уноси се вријеме умјесто понављања.</p>
       <div class="field full"><label for="eno">Напомена</label><input id="eno" class="inp" name="note" value="${esc(e.note || '')}"></div>

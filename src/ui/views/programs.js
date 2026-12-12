@@ -8,6 +8,7 @@ import { exerciseBests, suggestKg } from '../../domain/assessment.js';
 import { bestText, zoneHelp, fmtMin } from './session.js';
 import { isCardio, muscleOf, groupOf, secondaryOf, needsMuscle } from '../../data/muscle-groups.js';
 import { ZONES } from '../../domain/cardio.js';
+import { supersetGroups, groupLabel, deloadItems, DELOAD_NOTE } from '../../domain/superset.js';
 import { PROGRAM_LIBRARY, LIB_CATEGORIES, dayToItems, planNote } from '../../data/program-library.js';
 
 const st = { archived: false };
@@ -91,10 +92,11 @@ export async function renderEditor(main, [id]) {
   };
 
   const draw = () => {
+    const groups = supersetGroups(P.items);
     main.innerHTML = `<div class="wrap">
       <a href="#/programi" class="muted" style="text-decoration:none">← Програми</a>
       <div class="phead"><div><div class="eyebrow">Шаблон програма</div><h1>${esc(P.name)}</h1></div>
-        <div class="row"><button class="btn primary" data-sched>Закажи</button></div></div>
+        <div class="row"><button class="btn primary" data-sched>Закажи</button><button class="btn" data-deload title="Нови програм: око половине серија, килажа ~90 %">+ Седмица растерећења (deload)</button></div></div>
       <section class="card pad fgrid">
         <div class="field"><label for="pn">Назив</label><input id="pn" class="inp" value="${esc(P.name)}"></div>
         <div class="field"><label for="pc">Власник</label><select id="pc" class="inp"><option value="">Општи шаблон</option>${clients.map((c) => `<option value="${c.id}" ${c.id === P.clientId ? 'selected' : ''}>${esc(fullName(c))}</option>`).join('')}</select></div>
@@ -105,8 +107,8 @@ export async function renderEditor(main, [id]) {
         const ex = exMap.get(it.exerciseId) || { name: '?', type: 'load', category: '' };
         const isTime = ex.type === 'time';
         const best = bests.get(it.exerciseId);
-        const head = `<div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${isCardio(ex) ? 'кардио' : TYPE_SHORT[ex.type]}</span>
-            <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === P.items.length - 1 ? 'disabled' : ''} aria-label="Доле">↓</button><button class="btn icon sm danger" data-rmit aria-label="Уклони">✕</button></div></div>`;
+        const head = `<div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${groups[idx] ? `<span class="chip ss-chip">${groupLabel(groups[idx])}</span>` : ''}${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${isCardio(ex) ? 'кардио' : TYPE_SHORT[ex.type]}</span>
+            <div class="row" style="gap:4px">${idx < P.items.length - 1 ? `<button class="btn sm ${it.linkNext ? 'primary' : ''}" data-link aria-pressed="${!!it.linkNext}" title="Суперсерија / кружни: без паузе прелази се на сљедећу вјежбу">🔗 ${it.linkNext ? 'Спојено' : 'Споји'}</button>` : ''}<button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === P.items.length - 1 ? 'disabled' : ''} aria-label="Доле">↓</button><button class="btn icon sm danger" data-rmit aria-label="Уклони">✕</button></div></div>`;
         if (isCardio(ex)) return `<section class="card exc" style="${katStyle(ex.category)}" data-it="${idx}">${head}
           ${zoneHelp(clients.find((c) => c.id === P.clientId), today())}
           <div class="presets"><span class="lbl">Зона за све:</span>${ZONES.map((Z) => `<button class="qchip" data-allz="${Z.z}" title="${Z.name}">${Z.z}</button>`).join('')}</div>
@@ -120,8 +122,8 @@ export async function renderEditor(main, [id]) {
           <p class="small muted">Више редова = интервали (нпр. 5:00 у зони 2, 1:00 у зони 4…). Пулс и стварна удаљеност се уносе у тренингу.</p>
           <div class="exfoot"><button class="btn" data-adds>+ Интервал</button></div></section>`;
         return `<section class="card exc" style="${katStyle(ex.category)}" data-it="${idx}">
-          <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${TYPE_SHORT[ex.type]}</span>
-            <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === P.items.length - 1 ? 'disabled' : ''} aria-label="Доле">↓</button><button class="btn icon sm danger" data-rmit aria-label="Уклони">✕</button></div></div>
+          <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${groups[idx] ? `<span class="chip ss-chip">${groupLabel(groups[idx])}</span>` : ''}${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${TYPE_SHORT[ex.type]}</span>
+            <div class="row" style="gap:4px">${idx < P.items.length - 1 ? `<button class="btn sm ${it.linkNext ? 'primary' : ''}" data-link aria-pressed="${!!it.linkNext}" title="Суперсерија / кружни: без паузе прелази се на сљедећу вјежбу">🔗 ${it.linkNext ? 'Спојено' : 'Споји'}</button>` : ''}<button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === P.items.length - 1 ? 'disabled' : ''} aria-label="Доле">↓</button><button class="btn icon sm danger" data-rmit aria-label="Уклони">✕</button></div></div>
           ${best ? bestText(ex, best).replace('<div class="small">', '<div class="small" hidden>') + (ex.type === 'load' && best.e1 ? '<div class="prev small">Празно поље кг = приједлог за унесени број понављања (из процијењеног 1RM клијента).</div>' : '') : ''}
           <div class="presets"><span class="lbl">Темпо за све:</span>${opts.tempoPresets.map((t) => `<button class="qchip" data-allt="${esc(t)}">${esc(fmtTempo(t))}</button>`).join('')}</div>
           <div class="presets"><span class="lbl">Пауза за све:</span>${opts.restPresets.map((r) => `<button class="qchip" data-allr="${r}">${r} с</button>`).join('')}</div>
@@ -145,6 +147,11 @@ export async function renderEditor(main, [id]) {
     main.querySelector('#pno').oninput = (e) => { P.note = e.target.value; persist(); };
     main.querySelector('#pc').onchange = async (e) => { P.clientId = e.target.value || null; persist(); await loadBests(); draw(); };
     main.querySelector('[data-sched]').onclick = async () => { await flushSaves(); scheduleDialog({ clientId: P.clientId, programId: P.id, title: 'Закажи тренинг' }, (s) => { location.hash = `#/trening/${s.id}`; }); };
+    main.querySelector('[data-deload]').onclick = async () => {
+      await flushSaves();
+      const d = await save(() => repo.saveProgram({ name: `${P.name} — растерећење (deload)`, note: DELOAD_NOTE + (P.note ? ' ' + P.note : ''), clientId: P.clientId, items: deloadItems(P.items, (id) => isCardio(exMap.get(id))) }));
+      if (d) { toast('Направљен је програм за седмицу растерећења.'); location.hash = `#/program/${d.id}`; }
+    };
     main.querySelector('[data-addex]').onclick = () => pickExercise((ex) => {
       exMap.set(ex.id, ex);
       const isTime = ex.type === 'time';
@@ -174,6 +181,7 @@ export async function renderEditor(main, [id]) {
         const b = e.target.closest('button'); if (!b) return;
         const si = b.closest('[data-si]') ? Number(b.closest('[data-si]').dataset.si) : null;
         if (b.dataset.mv) { const j = idx + Number(b.dataset.mv); [P.items[idx], P.items[j]] = [P.items[j], P.items[idx]]; }
+        else if (b.hasAttribute('data-link')) it.linkNext = it.linkNext ? 0 : 1;
         else if (b.hasAttribute('data-rmit')) { if (!(await confirmDlg('Уклонити вјежбу из програма?', { okText: 'Уклони', danger: true }))) return; P.items.splice(idx, 1); }
         else if (b.hasAttribute('data-adds')) { const last = it.sets[it.sets.length - 1]; it.sets.push(last ? { ...last } : { reps: 10, weightKg: null, durationSec: null, tempo: null, restSec: 90 }); }
         else if (b.hasAttribute('data-dups')) it.sets.splice(si + 1, 0, { ...it.sets[si] });
@@ -232,15 +240,20 @@ function addPlanDialog(plans, clients, exMap) {
   const m = openModal({
     title: plans.length > 1 ? 'Додај цијели циклус у програме' : 'Додај план у програме',
     body: `${plans.map((plan) => `<p><b>${esc(plan.name)}</b><br><span class="small muted">${plan.dayList.map((d) => esc(d.name)).join(', ')}</span></p>`).join('')}<p class="small muted">Биће направљено ${n} ${n === 1 ? 'шаблон' : 'шаблона'} (по један за сваки тренинг).</p>
-      <div class="field"><label for="lc">Коме</label><select id="lc" class="inp"><option value="">Општи шаблон</option>${clients.map((c) => `<option value="${c.id}">${esc(fullName(c))}</option>`).join('')}</select></div>`,
+      <div class="field"><label for="lc">Коме</label><select id="lc" class="inp"><option value="">Општи шаблон</option>${clients.map((c) => `<option value="${c.id}">${esc(fullName(c))}</option>`).join('')}</select></div>
+      <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="ldl" ${plans.length > 1 ? 'checked' : ''} style="width:26px;height:26px;flex:none"><span><b>Додај и седмицу растерећења (deload)</b><br><span class="small muted">Лакша верзија ${plans.length > 1 ? 'посљедње седмице, као сљедећа седмица послије циклуса' : 'ове седмице'}: око половине серија, без отказа (RPE 6–7). Препорука: послије сваких 4–6 седмица тешког тренинга.</span></span></label>`,
     foot: '<button class="btn" data-close>Одустани</button><button class="btn primary" id="lok">Додај</button>',
   });
   m.querySelector('#lok').onclick = async () => {
     const clientId = m.querySelector('#lc').value || null;
     const ok = await save(async () => {
       for (const plan of plans) for (const d of plan.dayList) await repo.saveProgram({ name: `${plan.name} — ${d.name}`, note: planNote(plan, d), clientId, items: dayToItems(d, exMap) });
+      if (m.querySelector('#ldl').checked) {
+        const last = plans[plans.length - 1];
+        for (const d of last.dayList) await repo.saveProgram({ name: `${last.name} — растерећење (deload) — ${d.name}`, note: DELOAD_NOTE + ' ' + planNote(last, d), clientId, items: deloadItems(dayToItems(d, exMap), (id) => isCardio(exMap.get(id))) });
+      }
       return true;
     });
-    if (ok) { closeModal(); toast(`Додато у програме: ${n}.`); location.hash = '#/programi'; }
+    if (ok) { const dl = m.querySelector('#ldl').checked ? plans[plans.length - 1].dayList.length : 0; closeModal(); toast(`Додато у програме: ${n + dl}${dl ? ` (од тога растерећење: ${dl})` : ''}.`); location.hash = '#/programi'; }
   };
 }

@@ -204,7 +204,7 @@ export async function renderCalc(main) {
         <div class="stack" style="gap:6px;margin-top:8px">${list.map((r) => {
           const off = !usable(r);
           return `<label class="row" style="gap:10px;align-items:flex-start;${off ? 'opacity:.45' : 'cursor:pointer'}">
-            <input type="checkbox" data-code="${r.code}" ${chosen.has(r.code) && !off ? 'checked' : ''} ${off ? 'disabled' : ''} style="width:20px;height:20px;margin-top:2px;flex:none">
+            <input type="checkbox" data-code="${r.code}" ${chosen.has(r.code) && !off ? 'checked' : ''} ${off ? 'disabled' : ''} style="width:26px;height:26px;margin-top:0;flex:none">
             <span class="grow"><span class="chip accent" style="margin-right:6px">${esc(r.code)}</span><b>${esc(r.name)}</b> ${fastChip(r.fast)}
               <span class="small muted" style="display:block">${n0(r.m[0][0])} kcal / ${n0(r.m[1][0])} g протеина · већа порција ${n0(r.m[0][1])} kcal / ${n0(r.m[1][1])} g</span></span></label>`;
         }).join('')}</div></details>`;
@@ -237,7 +237,7 @@ export async function renderCalc(main) {
       <section class="card pad stack">
         <div class="row between" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">1. Јела која ће се спремати</h2><span class="chip accent" id="kcount"></span></div>
         <div class="chips" id="kfast"></div>
-        <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="knooil" ${s.noOil ? 'checked' : ''} style="width:20px;height:20px;margin-top:2px;flex:none">
+        <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="knooil" ${s.noOil ? 'checked' : ''} style="width:26px;height:26px;margin-top:0;flex:none">
           <span><b>Спрема се без додатог уља (пост на води)</b><span class="small muted" style="display:block">Јела која траже уље или рибу постају недоступна, а маслиново уље излази са листе.</span></span></label>
         <div class="row" style="flex-wrap:wrap;gap:8px"><span class="small muted">Брзи избор:</span>${WEEK_PLANS.map((p) => `<button class="btn" type="button" data-fromplan="${p.id}">Јела из плана — ${esc(p.short)}</button>`).join('')}<button class="btn" type="button" id="kclear">Поништи избор</button></div>
         <div class="stack" id="krecipes" style="gap:10px"></div></section>

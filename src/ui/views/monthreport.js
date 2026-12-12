@@ -6,7 +6,7 @@ import { esc, today, fmtDate, fmtNum, MONTHS, MONTHS_CAP, addMonths } from '../.
 import { monthReport, prevMonth, mainKey, monthNarrative } from '../../domain/dossier.js';
 import { paramSeries, PARAM } from '../../domain/findings.js';
 import { lineChart, barChart } from '../../charts/charts.js';
-import { FIG_CATS, shadeFor } from '../../body/progressfig.js';
+import { FIG_CATS, shadeFor } from '../../body/shade.js';
 import { ageAt } from '../../domain/assessment.js';
 import { ZONES, hrMax, zoneRange, fmtPace } from '../../domain/cardio.js';
 

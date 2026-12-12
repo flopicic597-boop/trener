@@ -9,6 +9,8 @@ import { e1rm, sessionLoad, exerciseBests, suggestKg, ageAt } from '../../domain
 import { isCardio, muscleOf } from '../../data/muscle-groups.js';
 import { ZONES, hrMax, zoneRange } from '../../domain/cardio.js';
 import { startRest, startExercise, stopTimer } from '../timer.js';
+import { previousFrom } from '../../data/repo.js';
+import { supersetGroups, groupLabel } from '../../domain/superset.js';
 
 /** 1200 → „20:00“ (минуте:секунде) */
 export const fmtMin = (sec) => (sec === null || sec === undefined ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
@@ -34,7 +36,10 @@ export async function render(main, [id]) {
   const full = await repo.getSessionFull(id);
   if (!full) { main.innerHTML = '<div class="wrap"><p class="empty card">Тренинг није пронађен (можда је обрисан).</p></div>'; return; }
   const [client, exMap, opts, programs] = await Promise.all([repo.getClient(full.session.clientId), repo.exerciseMap(), repo.getOptions(), repo.listPrograms()]);
-  ctx = { session: full.session, client, exMap, opts, full, main };
+  // историја клијента се учитава ЈЕДНОМ по отварању тренинга (не при свакој означеној серији)
+  const [hSets, hSess] = await Promise.all([repo.listSets({ clientId: full.session.clientId }), repo.listSessions({ clientId: full.session.clientId })]);
+  const hist = { sets: hSets.filter((x) => x.sessionId !== id), sessMap: new Map(hSess.map((x) => [x.id, x])) };
+  ctx = { session: full.session, client, exMap, opts, full, main, hist };
   const s = full.session;
   const progNames = [...new Set(programs.map((p) => p.name))];
 
@@ -266,15 +271,18 @@ async function drawExercises() {
   ctx.full = full;
   const root = ctx.main.querySelector('#exlist');
   if (!full.exercises.length) { root.innerHTML = '<p class="empty card">Тренинг још нема вјежби. Додајте вјежбу дугметом испод.</p>'; return; }
-  const [prevs, allSets, allSess] = await Promise.all([Promise.all(full.exercises.map((e) => repo.previousResult(ctx.session.clientId, e.exerciseId, ctx.session))), repo.listSets({ clientId: ctx.session.clientId }), repo.listSessions({ clientId: ctx.session.clientId })]);
-  const bests = exerciseBests(allSets, new Map(allSess.map((x) => [x.id, x])), { excludeSessionId: ctx.session.id });
+  const { hist } = ctx;
+  const prevs = full.exercises.map((e) => previousFrom(hist.sets, hist.sessMap, e.exerciseId, ctx.session));
+  const bests = exerciseBests(hist.sets, hist.sessMap, { excludeSessionId: ctx.session.id });
   const { opts } = ctx;
+  const groups = supersetGroups(full.exercises);
   root.innerHTML = full.exercises.map((se, idx) => {
+    const g = groups[idx];
     const ex = ctx.exMap.get(se.exerciseId) || { name: 'Непозната вјежба', type: 'load', category: '' };
     const doneN = se.sets.filter((x) => x.done).length;
-    return `<section class="card exc" style="${katStyle(ex.category)}" id="se-${se.id}" data-se="${se.id}">
-      <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3><span class="kat" style="${katStyle(ex.category)}">${esc(ex.category)}</span>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${isCardio(ex) ? 'кардио' : TYPE_SHORT[ex.type]}</span><span class="chip ${doneN === se.sets.length && doneN ? 'ok' : 'muted'}">${doneN}/${se.sets.length}</span>${injuryWarnings(ctx.client, ex).length ? `<span class="chip bad" title="${esc(injuryWarnings(ctx.client, ex).join('; '))}">⚠ повреда: ${esc(injuryWarnings(ctx.client, ex)[0])}</span>` : ''}
-        <div class="row" style="gap:4px"><button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Помјери горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === full.exercises.length - 1 ? 'disabled' : ''} aria-label="Помјери доле">↓</button><button class="btn icon sm danger" data-rmex aria-label="Уклони вјежбу">✕</button></div></div>
+    return `<section class="card exc${g ? ' ss' + (g.pos === 1 ? ' ss-first' : '') + (g.last ? ' ss-last' : '') : ''}" style="${katStyle(ex.category)}" id="se-${se.id}" data-se="${se.id}">
+      <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${g ? `<span class="chip ss-chip" title="${g.last ? 'Послије ове вјежбе пауза' : 'Без паузе — одмах сљедећа вјежба'}">${groupLabel(g)}</span>` : ''}<span class="kat" style="${katStyle(ex.category)}">${esc(ex.category)}</span>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${isCardio(ex) ? 'кардио' : TYPE_SHORT[ex.type]}</span><span class="chip ${doneN === se.sets.length && doneN ? 'ok' : 'muted'}">${doneN}/${se.sets.length}</span>${injuryWarnings(ctx.client, ex).length ? `<span class="chip bad" title="${esc(injuryWarnings(ctx.client, ex).join('; '))}">⚠ повреда: ${esc(injuryWarnings(ctx.client, ex)[0])}</span>` : ''}
+        <div class="row" style="gap:4px">${idx < full.exercises.length - 1 ? `<button class="btn sm ${se.linkNext ? 'primary' : ''}" data-link aria-pressed="${!!se.linkNext}" title="${se.linkNext ? 'Раздвоји од сљедеће вјежбе' : 'Споји са сљедећом вјежбом (суперсерија / кружни)'}">🔗 ${se.linkNext ? 'Спојено' : 'Споји'}</button>` : ''}<button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Помјери горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === full.exercises.length - 1 ? 'disabled' : ''} aria-label="Помјери доле">↓</button><button class="btn icon sm danger" data-rmex aria-label="Уклони вјежбу">✕</button></div></div>
       <div class="prev">${prevText(ex, prevs[idx])}</div>${isCardio(ex) ? zoneHelp(ctx.client, ctx.session.date) : bestText(ex, bests.get(se.exerciseId))}
       ${isCardio(ex) ? `<div class="presets"><span class="lbl">Трајање за све:</span>${[600, 900, 1200, 1800, 2700].map((d) => `<button class="qchip" data-alldur="${d}">${d / 60} мин</button>`).join('')}<span class="lbl" style="margin-left:10px">Зона за све:</span>${ZONES.map((Z) => `<button class="qchip" data-allzone="${Z.z}" title="${Z.name}">${Z.z}</button>`).join('')}</div>
       <div class="setgrid head"><div>Сер.</div><div>Трајање (мин:сек)</div><div>Удаљеност (km)</div><div>Пулс (просјек)</div><div>Зона</div><div>Готово</div><div>Напомена</div><div></div></div>` : `
@@ -373,6 +381,7 @@ function bindExercises(root) {
     if (b.hasAttribute('data-addset')) return redraw(flushThen(() => repo.addSet(seId)));
     if (b.hasAttribute('data-copylast')) return redraw(flushThen(() => repo.addSet(seId, se.sets[se.sets.length - 1].id)));
     if (b.dataset.mv) return redraw(repo.moveSessionExercise(seId, Number(b.dataset.mv)));
+    if (b.hasAttribute('data-link')) return redraw(repo.updateSessionExercise(seId, { linkNext: se.linkNext ? 0 : 1 }));
     if (b.hasAttribute('data-rmex')) {
       const ex = ctx.exMap.get(se.exerciseId);
       if (!(await confirmDlg(`Уклонити вјежбу „${esc(ex?.name || '')}“ и све њене серије из овог тренинга?`, { okText: 'Уклони', danger: true }))) return;
@@ -395,7 +404,15 @@ async function afterDone(set) {
   const left = ctx.full.exercises.reduce((a, e) => a + e.sets.filter((x) => !x.done).length, 0);
   if (!left) { stopTimer(); return toast('Све серије су урађене. 💪 Поставите статус „Завршен“.'); }
   const ex = ctx.exMap.get(set.exerciseId);
-  if (!isCardio(ex || {})) startRest(set.restSec, 'Пауза · ' + (ex?.name || ''));
+  // суперсерија / кружни: без паузе до посљедње вјежбе у групи
+  const i = ctx.full.exercises.findIndex((e) => e.id === set.sessionExerciseId);
+  const g = supersetGroups(ctx.full.exercises)[i];
+  if (g && !g.last) {
+    stopTimer();
+    const next = ctx.exMap.get(ctx.full.exercises[i + 1]?.exerciseId);
+    return toast(`→ Без паузе: ${next?.name || 'сљедећа вјежба'} (${groupLabel({ ...g, pos: g.pos + 1 })})`);
+  }
+  if (!isCardio(ex || {})) startRest(set.restSec, (g ? 'Пауза послије круга ' + g.letter : 'Пауза') + ' · ' + (ex?.name || ''));
 }
 
 /** Прво сачувај све што се још куца, па онда изврши структурну измјену */
@@ -409,7 +426,8 @@ async function flushThen(fn) {
 async function checkRecord(set) {
   const now = e1rm(set.weightKg, set.reps);
   if (!now) return;
-  const sets = (await repo.listSets({ clientId: set.clientId })).filter((x) => x.exerciseId === set.exerciseId && x.id !== set.id && x.done === 1);
+  const here = ctx.full.exercises.flatMap((e) => e.sets);
+  const sets = [...ctx.hist.sets, ...here].filter((x) => x.exerciseId === set.exerciseId && x.id !== set.id && x.done === 1);
   if (!sets.length) return; // први пут — нема са чиме поредити
   const best = Math.max(0, ...sets.map((x) => e1rm(x.weightKg, x.reps) || 0));
   if (best > 0 && now > best + 0.01) toast(`🏆 Нови рекорд: ${ctx.exMap.get(set.exerciseId)?.name || ''} — процијењени 1RM ${fmtNum(now, 1)} kg (прије ${fmtNum(best, 1)} kg)`);

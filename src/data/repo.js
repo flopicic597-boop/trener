@@ -19,6 +19,26 @@ const check = (errs) => { if (Object.keys(errs).length) throw new ValidationErro
 const live = (r) => r && !r.deleted;
 const PLAN_FIELDS = ['planReps', 'planWeightKg', 'planDurationSec', 'planDistanceKm', 'planZone'];
 
+/**
+ * Посљедњи ранији резултат вјежбе из већ учитаних серија и тренинга клијента (без нових упита у базу).
+ * Рачунају се само урађене серије из ранијих, непрескочених тренинга.
+ */
+export function previousFrom(sets, sessMap, exerciseId, beforeSession) {
+  const key = (s) => s.date + (s.time || '') + s.createdAt;
+  const bkey = key(beforeSession);
+  const by = new Map();
+  for (const x of sets) {
+    if (x.exerciseId !== exerciseId || x.done !== 1 || x.sessionId === beforeSession.id || x.deleted) continue;
+    const s = sessMap.get(x.sessionId);
+    if (!s || s.deleted || s.status === 'skipped' || key(s) >= bkey) continue;
+    if (!by.has(s.id)) by.set(s.id, { s, sets: [] });
+    by.get(s.id).sets.push(x);
+  }
+  if (!by.size) return null;
+  const last = [...by.values()].sort((a, b) => key(b.s).localeCompare(key(a.s)))[0];
+  return { session: last.s, sets: sortBy(last.sets, 'position') };
+}
+
 export function createRepo(db) {
   const stamp = (rec, isNew) => {
     const t = nowIso();
@@ -131,7 +151,11 @@ export function createRepo(db) {
 
     /* ---------------- тренинзи ---------------- */
     async listSessions({ clientId, from, to, status, programName } = {}) {
-      let coll = clientId ? db.sessions.where('clientId').equals(clientId) : db.sessions.toCollection();
+      // индекси: клијент + датум, датум, клијент — чита се само потребан дио базе
+      const lo = from || '0000-00-00', hi = to || '9999-99-99';
+      const coll = clientId
+        ? (from || to ? db.sessions.where('[clientId+date]').between([clientId, lo], [clientId, hi], true, true) : db.sessions.where('clientId').equals(clientId))
+        : (from || to ? db.sessions.where('date').between(lo, hi, true, true) : db.sessions.toCollection());
       let all = (await coll.toArray()).filter(live);
       if (from) all = all.filter((s) => s.date >= from);
       if (to) all = all.filter((s) => s.date <= to);
@@ -151,16 +175,16 @@ export function createRepo(db) {
       return { session: s, exercises: exs.map((e) => ({ ...e, sets: sortBy(bySe.get(e.id), 'position') })) };
     },
     async listSets({ clientId, sessionIds } = {}) {
-      let all = clientId ? await db.sets.where('clientId').equals(clientId).toArray() : await db.sets.toArray();
+      // по тренинзима: само серије тих тренинга (индекс sessionId), а не цијела база
+      let all = sessionIds ? await db.sets.where('sessionId').anyOf([...new Set(sessionIds)]).toArray()
+        : clientId ? await db.sets.where('clientId').equals(clientId).toArray() : await db.sets.toArray();
       all = all.filter(live);
-      if (sessionIds) { const ids = new Set(sessionIds); all = all.filter((s) => ids.has(s.sessionId)); }
+      if (sessionIds && clientId) all = all.filter((s) => s.clientId === clientId);
       return all;
     },
     async listSessionExercises({ sessionIds } = {}) {
-      const all = (await db.sessionExercises.toArray()).filter(live);
-      if (!sessionIds) return all;
-      const ids = new Set(sessionIds);
-      return all.filter((e) => ids.has(e.sessionId));
+      if (!sessionIds) return (await db.sessionExercises.toArray()).filter(live);
+      return (await db.sessionExercises.where('sessionId').anyOf([...new Set(sessionIds)]).toArray()).filter(live);
     },
 
     /**
@@ -175,13 +199,13 @@ export function createRepo(db) {
         await put('sessions', s, true);
         if (program) {
           let pos = 0;
-          for (const it of program.items) await repo._addExerciseRows(s, it.exerciseId, pos++, it.sets, it.note || '');
+          for (const it of program.items) await repo._addExerciseRows(s, it.exerciseId, pos++, it.sets, it.note || '', it.linkNext);
         }
       });
       return s;
     },
-    async _addExerciseRows(session, exerciseId, position, planSets, note = '') {
-      const se = { id: uid(), sessionId: session.id, clientId: session.clientId, exerciseId, position, note };
+    async _addExerciseRows(session, exerciseId, position, planSets, note = '', linkNext = 0) {
+      const se = { id: uid(), sessionId: session.id, clientId: session.clientId, exerciseId, position, note, linkNext: linkNext ? 1 : 0 };
       await put('sessionExercises', se, true);
       let i = 0;
       for (const p of planSets) {
@@ -223,7 +247,7 @@ export function createRepo(db) {
             distanceKm: st.distanceKm ?? st.planDistanceKm ?? null, zone: st.zone ?? st.planZone ?? null,
             tempo: st.tempo, restSec: st.restSec,
           }));
-          await repo._addExerciseRows(s, e.exerciseId, pos++, plan, e.note);
+          await repo._addExerciseRows(s, e.exerciseId, pos++, plan, e.note, e.linkNext);
         }
       });
       return s;
@@ -234,7 +258,7 @@ export function createRepo(db) {
       return repo.saveProgram({
         name, clientId,
         items: full.exercises.map((e) => ({
-          exerciseId: e.exerciseId, note: e.note || '',
+          exerciseId: e.exerciseId, note: e.note || '', linkNext: e.linkNext ? 1 : 0,
           sets: e.sets.map((st) => ({ reps: st.reps ?? st.planReps, weightKg: st.weightKg ?? st.planWeightKg, durationSec: st.durationSec ?? st.planDurationSec, distanceKm: st.distanceKm ?? st.planDistanceKm ?? null, zone: st.zone ?? st.planZone ?? null, tempo: st.tempo, restSec: st.restSec })),
         })),
       });
@@ -336,13 +360,8 @@ export function createRepo(db) {
       const sets = (await db.sets.where('clientId').equals(clientId).toArray()).filter((s) => live(s) && s.exerciseId === exerciseId && s.sessionId !== beforeSession.id);
       if (!sets.length) return null;
       const sessIds = [...new Set(sets.map((s) => s.sessionId))];
-      const sessions = (await db.sessions.bulkGet(sessIds)).filter((s) => live(s) && s.status !== 'skipped');
-      const key = (s) => s.date + (s.time || '') + s.createdAt;
-      const bkey = key(beforeSession);
-      const earlier = sessions.filter((s) => key(s) < bkey && sets.some((x) => x.sessionId === s.id && x.done === 1));
-      if (!earlier.length) return null;
-      const last = earlier.sort((a, b) => key(b).localeCompare(key(a)))[0];
-      return { session: last, sets: sortBy(sets.filter((x) => x.sessionId === last.id && x.done === 1), 'position') };
+      const sessions = (await db.sessions.bulkGet(sessIds)).filter(live);
+      return previousFrom(sets, new Map(sessions.map((s) => [s.id, s])), exerciseId, beforeSession);
     },
 
 

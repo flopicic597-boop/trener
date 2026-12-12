@@ -32,13 +32,19 @@ export async function render(main) {
     const pts = series.get(k), a = pts[0], b = pts[pts.length - 1], u = PARAM[pid]?.unit || '';
     return `<td class="r num"><b>${fmtNum(b.value, 1)}</b> <span class="small muted">${esc(u)}</span>${pts.length > 1 ? `<div class="small">${sign(b.value - a.value)} од почетка</div>` : ''}</td>`;
   };
+  // кратко за телефон: „72,4 кг (−1,2)“
+  const short = (series, pid, lbl) => {
+    const k = mainKey(series, pid); if (!k) return '';
+    const pts = series.get(k), a = pts[0], b = pts[pts.length - 1], u = PARAM[pid]?.unit || '';
+    return `${lbl} <strong>${fmtNum(b.value, 1)}</strong>&nbsp;${esc(u)}${pts.length > 1 ? ` (${sign(b.value - a.value)})` : ''}`;
+  };
   const list = clients.filter((c) => !st.q || normSearch(`${c.firstName} ${c.lastName}`).includes(normSearch(st.q)));
   main.innerHTML = `<div class="wrap">
     <div class="phead"><div><div class="eyebrow">Евиденција</div><h1>Картони клијената</h1></div>
       <label class="btn" style="cursor:pointer" title="Датотека са мјерењима: повезује се са клијентом по имену и презимену, без дуплирања">Увоз мјерења (JSON)<input type="file" accept=".json,application/json" data-mimp hidden></label></div>
     <p class="muted small">Прецизни подаци о сваком клијенту на једном мјесту: сва мјерења разврстана по групама, почетна и посљедња вриједност, промјена и стање по мјесецима, снага и мјесечни напредак.</p>
     <div class="card"><div class="pad toolbar"><input class="inp" id="kq" placeholder="Претрага клијента…" value="${esc(st.q)}" style="max-width:360px"></div>
-    ${list.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Клијент</th><th>Посљедње мјерење</th><th class="r">Маса</th><th class="r">Тјелесна маст</th><th class="r">Скелетни мишићи (SMM)</th><th class="r">Тренинга овај мј.</th></tr></thead><tbody>
+    ${list.length ? `<div class="wide-only tscroll"><table class="tbl"><thead><tr><th>Клијент</th><th>Посљедње мјерење</th><th class="r">Маса</th><th class="r">Тјелесна маст</th><th class="r">Скелетни мишићи (SMM)</th><th class="r">Тренинга овај мј.</th></tr></thead><tbody>
       ${list.map((c) => {
         const fs = byClient.get(c.id) || [], series = paramSeries(fs);
         const lastF = fs.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -46,7 +52,14 @@ export async function render(main) {
           <td class="num">${lastF ? fmtDate(lastF.date) : '<span class="muted">нема</span>'}<div class="small muted">${fs.length} ${fs.length === 1 ? 'мјерење' : 'мјерења'}</div></td>
           ${cell(series, 'tezina')}${cell(series, 'mast')}${cell(series, 'misici')}
           <td class="r num">${doneThisMonth.get(c.id) || 0}</td></tr>`;
-      }).join('')}</tbody></table></div>` : '<p class="empty">Нема клијената.</p>'}</div></div>`;
+      }).join('')}</tbody></table></div>
+      <div class="cards list">${list.map((c) => {
+        const fs = byClient.get(c.id) || [], series = paramSeries(fs);
+        const lastF = fs.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+        const vals = [short(series, 'tezina', 'Маса'), short(series, 'mast', 'Маст'), short(series, 'misici', 'SMM')].filter(Boolean).join(' · ');
+        return `<a class="litem" href="#/karton/${c.id}"><div class="ava">${esc(initials(c))}</div><div class="grow"><b>${esc(fullName(c))}</b>
+          <small>${lastF ? 'Мјерење ' + fmtDate(lastF.date) + ' · ' + fs.length + ' укупно' : 'Још нема мјерења'} · тренинга овај мј.: ${doneThisMonth.get(c.id) || 0}</small>${vals ? `<small style="display:block;margin-top:2px">${vals}</small>` : ''}</div></a>`;
+      }).join('')}</div>` : '<p class="empty">Нема клијената.</p>'}</div></div>`;
   const q = main.querySelector('#kq');
   q.oninput = () => { st.q = q.value; const pos = q.selectionStart; render(main).then(() => { const n = main.querySelector('#kq'); n.focus(); n.setSelectionRange(pos, pos); }); };
   main.querySelectorAll('[data-go]').forEach((r) => (r.onclick = () => { location.hash = `#/karton/${r.dataset.go}`; }));

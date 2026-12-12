@@ -1,14 +1,15 @@
 // Штоперица на тренингу (трака изнад доње траке):
 //  • пауза — одбројавање послије означене серије (−15 / +15 с);
-//  • вјежба на вријеме (планк, зид, кардио) — 3-2-1 за намјештање, па одбројавање од плана
-//    или бројање навише кад плана нема; при заустављању секунде се уписују у серију.
+//  • вјежба на вријеме (планк, зид, кардио) — креће одмах на додир: одбројава од плана
+//    или броји навише кад плана нема; при заустављању секунде се уписују у серију.
+// Без звука (тренер ради у теретани са музиком и клијентима) — на крају само вибрација (Android).
 // Вријеме се рачуна из сата (Date.now), па је тачно и кад телефон успори позадинску страницу.
 import { esc } from '../lib/util.js';
 
-export const LEAD_IN = 3; // секунде „3-2-1“ прије вјежбе
+export const LEAD_IN = 0; // без припреме: штоперица креће одмах
 
 let st = null;   // { mode: 'rest'|'down'|'up', label, t0, end, total, onStop, finished }
-let el = null, iv = null, audio = null, wake = null;
+let el = null, iv = null, wake = null;
 
 const mmss = (sec) => { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
@@ -23,18 +24,9 @@ export function timerView(t, now) {
   return { phase: 'run', shown: elapsed, elapsed };
 }
 
-function beep(freq = 880, ms = 160, times = 1) {
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
-    for (let i = 0; i < times; i++) {
-      const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + i * (ms / 1000 + 0.09);
-      o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
-      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.35, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + ms / 1000);
-      o.start(at); o.stop(at + ms / 1000 + 0.02);
-    }
-  } catch { /* звук није доступан */ }
-  try { navigator.vibrate?.(times > 1 ? [200, 100, 200, 100, 300] : 120); } catch { /* */ }
+/** Тихи сигнал: само вибрација (на iPhone-у је нема — тамо трака затрепери зелено) */
+function signal(long = false) {
+  try { navigator.vibrate?.(long ? [200, 100, 200, 100, 300] : 120); } catch { /* */ }
 }
 
 async function keepAwake(on) {
@@ -82,19 +74,15 @@ function draw() {
 function loop() {
   if (!st) return;
   const v = timerView(st, Date.now());
-  if (st.mode !== 'rest' && v.phase === 'lead' && v.shown !== st.lastLead) { st.lastLead = v.shown; beep(660, 110); }
-  if (st.mode !== 'rest' && v.phase !== 'lead' && !st.started) { st.started = true; beep(990, 260); }
-  if (st.mode === 'down' && v.phase === 'over' && !st.finished) { beep(990, 220, 3); return finish(true); }
+  if (st.mode === 'down' && v.phase === 'over' && !st.finished) { signal(true); return finish(true); }
   if (st.mode === 'rest' && v.phase === 'run') st.warned = false;
-  if (st.mode === 'rest' && v.phase === 'over' && !st.warned) { st.warned = true; beep(990, 220, 3); setTimeout(() => { if (st && st.mode === 'rest' && timerView(st, Date.now()).phase === 'over') stopTimer(); }, 15000); }
+  if (st.mode === 'rest' && v.phase === 'over' && !st.warned) { st.warned = true; signal(true); setTimeout(() => { if (st && st.mode === 'rest' && timerView(st, Date.now()).phase === 'over') stopTimer(); }, 15000); }
   draw();
 }
 
 function run(next) {
   stopTimer(true);
   st = next; lastShown = null;
-  // откључава звук на iPhone-у (мора у оквиру додира)
-  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch { /* */ }
   keepAwake(true);
   draw();
   iv = setInterval(loop, 200);
@@ -116,8 +104,7 @@ async function finish(save) {
   if (!st || st.finished) return;
   st.finished = true;
   const t = st;
-  let v = timerView(t, Date.now());
-  if (v.phase === 'lead') { t.t0 = Date.now() - LEAD_IN * 1000; t.finished = false; t.started = true; beep(990, 260); return draw(); } // „Почни одмах“
+  const v = timerView(t, Date.now());
   stopTimer();
   if (save && t.onStop && t.mode !== 'rest' && v.elapsed > 0) await t.onStop(v.elapsed);
 }

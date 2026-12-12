@@ -48,6 +48,14 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2,bcmap,pfb,ttf,glb,wasm}'],
+        // 3Д модел тијела (~2,7 MB) и читач PDF налаза (~2,3 MB) се НЕ преузимају при инсталацији:
+        // спремају се при првом отварању и од тада раде без интернета (runtimeCaching испод)
+        globIgnores: ['body/**', 'pdfjs/**', '**/draco_*', '**/pdf-*.js', '**/pdf.worker*', '**/za-*.js', '**/viewer-*.js', '**/progressfig-*.js'],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => /\/(body|pdfjs)\/|\/assets\/(draco_|pdf-|pdf\.worker|za-|viewer-|progressfig-)/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'trener-veliki-fajlovi', expiration: { maxEntries: 200 } },
+        }],
         // pdf.js (читање PDF налаза без интернета) је већи од подразумијеваних 2 MB
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,

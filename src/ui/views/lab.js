@@ -51,7 +51,8 @@ export async function renderHome(main) {
 }
 
 /* ======================== рецепти ======================== */
-const rs = { q: '', ch: '', fast: '', own: '' };
+const rs = { q: '', ch: '', fast: '', own: '', lim: 30 };
+const PAGE = 30; // рецепата по „страни“ — дугме „Прикажи још“
 
 export async function renderRecipes(main) {
   const draw = () => {
@@ -70,21 +71,24 @@ export async function renderRecipes(main) {
         <div class="seg">${[['', 'Сви', RECIPES.length], ['new', 'Сопствени', cnt((r) => r.own === 'new')], ['edit', 'Измијењени', cnt((r) => r.own === 'edit')], ['base', 'Уграђени', cnt((r) => !r.own)]].map(([k, v, n]) => `<button data-own="${k}" class="${rs.own === k ? 'on' : ''}">${v} (${n})</button>`).join('')}</div>
         <div class="chips"><button class="qchip ${!rs.ch ? 'on' : ''}" data-ch="">Сва поглавља</button>${PF_CHAPTERS.map(([k, v]) => `<button class="qchip ${rs.ch === k ? 'on' : ''}" data-ch="${k}">${esc(v)}</button>`).join('')}</div>
       </section>
-      <section class="card list">${list.map((r) => `<div class="litem" style="cursor:default">
+      <p class="small muted">Приказано ${Math.min(rs.lim, list.length)} од ${list.length}</p>
+      <section class="card list">${list.slice(0, rs.lim).map((r) => `<div class="litem" style="cursor:default">
         <div class="grow"><b><span class="chip accent" style="margin-right:6px">${esc(r.code)}</span>${esc(r.name)}</b>
           <small>${esc(PF_CHAPTER[r.ch] || '')} · ${r.min} мин · ${n0(r.m[0][0])} / ${n0(r.m[0][1])} kcal · П ${n1(r.m[1][0])} g</small>
           <div class="chips" style="margin-top:4px">${fastChip(r.fast)}${ownChip(r)}</div></div>
         <div class="row lab-acts"><button class="btn sm" data-view="${esc(r.code)}">Погледај</button><a class="btn sm primary" href="#/recept/${encodeURIComponent(r.code)}">Измијени</a>
           <a class="btn sm" href="#/recept/novi/${encodeURIComponent(r.code)}" title="Нови рецепт на основу овога">Копирај</a>
-          ${r.own === 'new' ? `<button class="btn sm ghost" data-del="${esc(r.code)}">Обриши</button>` : r.own === 'edit' ? `<button class="btn sm ghost" data-reset="${esc(r.code)}">Врати оригинал</button>` : ''}</div></div>`).join('') || '<p class="empty">Нема рецепта за овај избор.</p>'}</section></div>`;
+          ${r.own === 'new' ? `<button class="btn sm ghost" data-del="${esc(r.code)}">Обриши</button>` : r.own === 'edit' ? `<button class="btn sm ghost" data-reset="${esc(r.code)}">Врати оригинал</button>` : ''}</div></div>`).join('') || '<p class="empty">Нема рецепта за овај избор.</p>'}
+        ${list.length > rs.lim ? `<div class="pad"><button class="btn big" data-more style="width:100%">Прикажи још (${Math.min(PAGE, list.length - rs.lim)} од преосталих ${list.length - rs.lim})</button></div>` : ''}</section></div>`;
     bind();
   };
   const bind = () => {
     const q = main.querySelector('#rq');
-    q.oninput = () => { rs.q = q.value; const p = q.selectionStart; draw(); const n = main.querySelector('#rq'); n.focus(); n.setSelectionRange(p, p); };
-    main.querySelector('#rf').onchange = (e) => { rs.fast = e.target.value; draw(); };
-    main.querySelectorAll('[data-own]').forEach((b) => (b.onclick = () => { rs.own = b.dataset.own; draw(); }));
-    main.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = () => { rs.ch = b.dataset.ch; draw(); }));
+    main.querySelector('[data-more]')?.addEventListener('click', () => { const y = window.scrollY; rs.lim += PAGE; draw(); window.scrollTo(0, y); });
+    q.oninput = () => { rs.q = q.value; rs.lim = PAGE; const p = q.selectionStart; draw(); const n = main.querySelector('#rq'); n.focus(); n.setSelectionRange(p, p); };
+    main.querySelector('#rf').onchange = (e) => { rs.fast = e.target.value; rs.lim = PAGE; draw(); };
+    main.querySelectorAll('[data-own]').forEach((b) => (b.onclick = () => { rs.own = b.dataset.own; rs.lim = PAGE; draw(); }));
+    main.querySelectorAll('[data-ch]').forEach((b) => (b.onclick = () => { rs.ch = b.dataset.ch; rs.lim = PAGE; draw(); }));
     main.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => {
       const r = RECIPE[b.dataset.view];
       const m = openModal({ title: r.name, body: recipeHtml(r), wide: true, foot: `<button class="btn" data-close>Затвори</button><a class="btn primary" href="#/recept/${encodeURIComponent(r.code)}">Измијени</a>` });

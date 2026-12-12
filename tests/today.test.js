@@ -54,9 +54,10 @@ describe('Штоперица', () => {
     expect(timerView(t, t0 + 89_500)).toMatchObject({ phase: 'run', shown: 1 });
     expect(timerView(t, t0 + 91_000)).toMatchObject({ phase: 'over', shown: 0 });
   });
-  it('планк са планом: 3-2-1, па одбројавање; урађено не прелази план', () => {
+  it('планк са планом: креће одмах (без припреме), одбројава; урађено не прелази план', () => {
     const t = { mode: 'down', t0, total: 45 };
-    expect(timerView(t, t0)).toMatchObject({ phase: 'lead', shown: LEAD_IN });
+    expect(LEAD_IN).toBe(0);
+    expect(timerView(t, t0)).toMatchObject({ phase: 'run', shown: 45, elapsed: 0 });
     expect(timerView(t, t0 + (LEAD_IN + 10) * 1000)).toMatchObject({ phase: 'run', shown: 35, elapsed: 10 });
     expect(timerView(t, t0 + (LEAD_IN + 50) * 1000)).toMatchObject({ phase: 'over', shown: 0, elapsed: 45 });
   });

@@ -3,9 +3,9 @@
 // уз положај ознака за сваку партију. Црно-бијело, погодно за штампу без боје.
 import * as THREE from 'three';
 import { loadZA, buildZABody } from './za.js';
-import { MUSCLE_GROUPS } from '../data/muscle-groups.js';
+import { shadeFor } from './shade.js';
 
-export const FIG_CATS = MUSCLE_GROUPS;
+export { FIG_CATS, shadeFor } from './shade.js';
 // гдје се ознака групе поставља: поглед и страна тијела (x > 0 / x < 0)
 const ANCHOR = {
   front: { 'Груди': 1, 'Предње раме': -1, 'Бицепс': 1, 'Подлактице': -1, 'Кор': -1, 'Предња ложа': 1, 'Адуктори': -1 },
@@ -19,14 +19,6 @@ const ZONE_GROUP = { traps: 'Трапез', rotator: 'Задње раме', pecs
 const DELT = { deltant: 'Предње раме', deltmid: 'Средње раме', deltpost: 'Задње раме' };
 const catOf = (zone, muscleId) => (zone === 'delts' ? DELT[muscleId] || 'Средње раме' : ZONE_GROUP[zone] || null);
 
-/** Нијанса сиве за напредак у %: нема података = врло свијетло, пад = свијетло, раст = тамније. */
-export function shadeFor(pct, max) {
-  if (pct === null || pct === undefined) return '#ececec';
-  if (pct <= 0.5) return '#d6d6d6';
-  const t = Math.min(1, pct / Math.max(1, max));
-  const v = Math.round(200 - t * 110); // 200 → 90
-  return `rgb(${v},${v},${v})`;
-}
 
 /**
  * pct: { 'Груди': 12.5, ... } (null = нема података). Враћа

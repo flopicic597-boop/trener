@@ -16,27 +16,31 @@ import '@fontsource/exo-2/latin-800-italic.css';
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import { repo, flushSaves, hasUnsaved, ICONS, lastBackupText, toast, applyLook, getLook } from './ui/core.js';
-import * as clients from './ui/views/clients.js';
-import * as todayView from './ui/views/today.js';
-import * as client from './ui/views/client.js';
-import * as session from './ui/views/session.js';
-import * as programs from './ui/views/programs.js';
-import * as nutrition from './ui/views/nutrition.js';
-import * as overview from './ui/views/overview.js';
-import * as progress from './ui/views/progress.js';
-import * as library from './ui/views/library.js';
-import * as data from './ui/views/data.js';
-import * as membership from './ui/views/membership.js';
-import * as findings from './ui/views/findings.js';
-import * as schedule from './ui/views/schedule.js';
-import * as report from './ui/views/report.js';
-import * as atlas from './ui/views/atlas.js';
-import * as posnofit from './ui/views/posnofit.js';
-import * as lab from './ui/views/lab.js';
-import * as dossier from './ui/views/dossier.js';
-import * as monthreport from './ui/views/monthreport.js';
-import { loadLab } from './data/lab.js';
-import { esc } from './lib/util.js';
+
+/* Сваки екран се учитава тек кад се отвори (бржи први старт на телефону) */
+const VIEW = {
+  clients: () => import('./ui/views/clients.js'),
+  todayView: () => import('./ui/views/today.js'),
+  client: () => import('./ui/views/client.js'),
+  session: () => import('./ui/views/session.js'),
+  programs: () => import('./ui/views/programs.js'),
+  nutrition: () => import('./ui/views/nutrition.js'),
+  overview: () => import('./ui/views/overview.js'),
+  progress: () => import('./ui/views/progress.js'),
+  library: () => import('./ui/views/library.js'),
+  data: () => import('./ui/views/data.js'),
+  membership: () => import('./ui/views/membership.js'),
+  findings: () => import('./ui/views/findings.js'),
+  schedule: () => import('./ui/views/schedule.js'),
+  report: () => import('./ui/views/report.js'),
+  atlas: () => import('./ui/views/atlas.js'),
+  posnofit: () => import('./ui/views/posnofit.js'),
+  lab: () => import('./ui/views/lab.js'),
+  dossier: () => import('./ui/views/dossier.js'),
+  monthreport: () => import('./ui/views/monthreport.js'),
+};
+const lazy = (v, fn = 'render') => async (main, params) => (await VIEW[v]())[fn](main, params);
+import { esc, fmtDateLong, isValidDate } from './lib/util.js';
 import * as cloud from './sync/auto.js';
 import { backupState } from './domain/today.js';
 
@@ -94,33 +98,33 @@ const wsOf = (nav) => (WORKSPACES.find(([, , , groups]) => groups.some(([, items
 const lastIn = { ev: '#/danas', lab: '#/lab' }; // посљедња страница у сваком простору
 const navHtml = (groups, sec = 'nav-sec', wrap = (x) => x) => groups.map(([g, items]) => `<div class="${sec}">${g}</div>${wrap(items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}" title="${label}">${i}<span>${label}</span></a>`).join(''))}`).join('');
 const ROUTES = {
-  danas: [todayView.render, 'danas'],
-  klijenti: [clients.render, 'klijenti'],
-  klijent: [client.render, 'klijenti'],
-  kartoni: [dossier.render, 'kartoni'],
-  karton: [dossier.renderCard, 'kartoni'],
-  trening: [session.render, 'klijenti'],
-  pregled: [overview.render, 'pregled'],
-  napredak: [progress.render, 'napredak'],
-  programi: [programs.render, 'programi'],
-  program: [programs.renderEditor, 'programi'],
-  'gotovi-programi': [programs.renderLibrary, 'gotovi-programi'],
-  biblioteka: [library.render, 'biblioteka'],
-  podaci: [data.render, 'podaci'],
-  clanarine: [membership.render, 'clanarine'],
-  nalaz: [findings.renderEditor, 'klijenti'],
-  raspored: [schedule.render, 'raspored'],
-  izvjestaj: [report.render, 'klijenti'],
-  mjesecni: [monthreport.render, 'klijenti'],
-  atlas: [atlas.render, 'atlas'],
-  ishrana: [nutrition.render, 'ishrana'],
-  'posno-stampa': [posnofit.renderPrint, 'ishrana/posno-fit'],
-  'posno-kalkulator': [posnofit.renderCalc, 'posno-kalkulator'],
-  lab: [lab.renderHome, 'lab'],
-  recepti: [lab.renderRecipes, 'recepti'],
-  recept: [lab.renderRecipeEditor, 'recepti'],
-  'planovi-ishrane': [lab.renderMealPlans, 'planovi-ishrane'],
-  'plan-ishrane': [lab.renderMealPlanEditor, 'planovi-ishrane'],
+  danas: [lazy('todayView'), 'danas'],
+  klijenti: [lazy('clients'), 'klijenti'],
+  klijent: [lazy('client'), 'klijenti'],
+  kartoni: [lazy('dossier'), 'kartoni'],
+  karton: [lazy('dossier', 'renderCard'), 'kartoni'],
+  trening: [lazy('session'), 'klijenti'],
+  pregled: [lazy('overview'), 'pregled'],
+  napredak: [lazy('progress'), 'napredak'],
+  programi: [lazy('programs'), 'programi'],
+  program: [lazy('programs', 'renderEditor'), 'programi'],
+  'gotovi-programi': [lazy('programs', 'renderLibrary'), 'gotovi-programi'],
+  biblioteka: [lazy('library'), 'biblioteka'],
+  podaci: [lazy('data'), 'podaci'],
+  clanarine: [lazy('membership'), 'clanarine'],
+  nalaz: [lazy('findings', 'renderEditor'), 'klijenti'],
+  raspored: [lazy('schedule'), 'raspored'],
+  izvjestaj: [lazy('report'), 'klijenti'],
+  mjesecni: [lazy('monthreport'), 'klijenti'],
+  atlas: [lazy('atlas'), 'atlas'],
+  ishrana: [lazy('nutrition'), 'ishrana'],
+  'posno-stampa': [lazy('posnofit', 'renderPrint'), 'ishrana/posno-fit'],
+  'posno-kalkulator': [lazy('posnofit', 'renderCalc'), 'posno-kalkulator'],
+  lab: [lazy('lab', 'renderHome'), 'lab'],
+  recepti: [lazy('lab', 'renderRecipes'), 'recepti'],
+  recept: [lazy('lab', 'renderRecipeEditor'), 'recepti'],
+  'planovi-ishrane': [lazy('lab', 'renderMealPlans'), 'planovi-ishrane'],
+  'plan-ishrane': [lazy('lab', 'renderMealPlanEditor'), 'planovi-ishrane'],
 };
 
 /** Доња трака на телефону (iPhone): четири најчешћа дијела + „Још“ са цијелим менијем */
@@ -176,7 +180,11 @@ async function route() {
   // (нпр. послије чувања) уписује у одвојени елемент и не може да прекрије нову страницу
   const box = document.createElement('div');
   main.replaceChildren(box);
-  try { await loadLab(repo); await fn(box, params); }
+  try {
+    // сопствени рецепти и планови из Лаба (учитавају рецепте) — само гдје се рецепти приказују
+    if (ws === 'lab' || ['klijent', 'ishrana', 'posno-stampa', 'posno-kalkulator'].includes(view)) await (await import('./data/lab.js')).loadLab(repo);
+    await fn(box, params);
+  }
   catch (e) {
     console.error(e);
     if (box.isConnected) box.innerHTML = `<div class="wrap"><div class="banner bad"><div><b>Грешка при приказу.</b><br>${esc(e.message || e)}</div></div></div>`;
@@ -263,12 +271,26 @@ function setupSync() {
   cloud.start();
 }
 
+/* Поље за датум приказује формат телефона (нпр. амерички 12/10/2026) — испод сваког поља
+   пише датум по нашем: „четвртак, 10. децембар 2026.“ */
+function dateHints() {
+  const upd = (inp) => {
+    let h = inp.nextElementSibling;
+    if (!h || !h.classList.contains('datehint')) { h = document.createElement('small'); h.className = 'datehint'; inp.after(h); }
+    h.textContent = isValidDate(inp.value) ? fmtDateLong(inp.value) : '';
+  };
+  const scan = (n) => { if (n.matches?.('input[type="date"]')) upd(n); else n.querySelectorAll?.('input[type="date"]').forEach(upd); };
+  new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) scan(n); }).observe(document.body, { childList: true, subtree: true });
+  for (const ev of ['input', 'change']) document.addEventListener(ev, (e) => { if (e.target.matches?.('input[type="date"]')) upd(e.target); }, true);
+}
+
 window.addEventListener('beforeunload', (e) => { if (hasUnsaved()) { e.preventDefault(); e.returnValue = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSaves(); });
 document.addEventListener('backup-done', refreshBackupInfo);
 
 (async function start() {
   shell();
+  dateHints();
   theme();
   setupMore();
   try {

@@ -387,12 +387,15 @@ textarea.inp{resize:vertical;min-height:80px}
 .paper h2{font-size:16px;margin-top:8px;color:var(--accent)}
 .paper .bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.paper .bar>div{height:100%;background:var(--grad)}
 @media print{
-  @page{size:A4;margin:12mm}
+  /* Рут странице 0: прегледач тада нема гдје да одштампа заглавље и подножје (адреса странице,
+     наслов са именом клијента, датум, број странице). Рут од 12 мм даје сам документ, на свакој страници. */
+  @page{size:A4;margin:0}
   html,body{background:#fff!important;color:#000!important}
   :root{--fg:#000;--muted:#444;--line:#ccc;--line-2:#bbb;--surface:#fff;--surface-solid:#fff;--surface-2:#f4f6f9}
   .side,.savebar,.syncbar,.noprint,#update,.toast,.tabbar{display:none!important}
   .app{display:block}.main{padding:0}.wrap{max-width:none}
-  .paper{border:0;padding:0;border-radius:0}
+  .paper{border:0;padding:12mm;border-radius:0;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .main:not(:has(.paper,.doc)){padding:12mm}
   .paper h1{color:#000;-webkit-text-fill-color:#000;background:none}
   .cmp .c,.tbl th,.tbl td{break-inside:avoid}
   *{box-shadow:none!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -703,7 +706,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .doc-foot{margin-top:24px;padding-top:8px;border-top:1px solid var(--line);font-size:10.5px;color:var(--muted)}
 @media (max-width:720px){.doc{padding:20px 16px}.doc-kpis{grid-template-columns:repeat(2,1fr)}.doc-kpis>div{border-left:0;border-top:1px solid var(--line)}.doc-charts,.doc-two{grid-template-columns:1fr}}
 @media print{
-  .doc{box-shadow:none;max-width:none;padding:0;margin:0;border-radius:0;font-size:12.5px}
+  .doc{box-shadow:none;max-width:none;padding:12mm;margin:0;border-radius:0;font-size:12.5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
   .doc-kpis{grid-template-columns:repeat(5,1fr)!important}
   .doc-charts{grid-template-columns:1fr 1fr!important}
   .doc-two{grid-template-columns:1.25fr 1fr!important}

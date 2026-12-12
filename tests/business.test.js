@@ -69,19 +69,59 @@ describe('посао', () => {
   });
 });
 
-import { progression } from '../src/domain/progression.js';
+import { progression, stepKg, stepClass } from '../src/domain/progression.js';
 import { howTo } from '../src/domain/howto.js';
 import { validateExercise } from '../src/domain/rules.js';
 describe('прогресија и видео', () => {
-  const L = { type: 'load' }, B = { type: 'bw' }, T = { type: 'time' };
-  it('+2,5 кг кад су све серије са свим понављањима, иначе исто', () => {
-    const ok = [{ done: 1, reps: 8, planReps: 8, weightKg: 60 }, { done: 1, reps: 9, planReps: 8, weightKg: 60 }];
-    expect(progression(L, ok)).toMatchObject({ up: true, kind: 'kg', from: 60, to: 62.5 });
-    expect(progression(L, [...ok, { done: 0, reps: null, planReps: 8, weightKg: 60 }])).toMatchObject({ up: false, to: 60 });
-    expect(progression(L, [{ done: 1, reps: 6, planReps: 8, weightKg: 60 }])).toMatchObject({ up: false, to: 60 });
-    expect(progression(B, [{ done: 1, reps: 10 }, { done: 1, reps: 10 }])).toMatchObject({ up: true, kind: 'reps', to: 11 });
-    expect(progression(T, [{ done: 1, durationSec: 45, planDurationSec: 45 }])).toMatchObject({ up: true, kind: 'sec', to: 50 });
-    expect(progression(L, [])).toBe(null);
+  const S = (n, o) => Array.from({ length: n }, () => ({ done: 1, ...o }));
+  const bench = { type: 'load', muscle: 'Груди', muscles2: ['Трицепс', 'Предње раме'] };
+  const squat = { type: 'load', muscle: 'Предња ложа', muscles2: ['Глутеус'] };
+  const ext = { type: 'load', muscle: 'Предња ложа', muscles2: [] };
+  const curl = { type: 'load', muscle: 'Бицепс', muscles2: [] };
+  it('корак по мишићној групи (ACSM 2–10 %, NSCA)', () => {
+    expect(stepClass(squat)).toBe('lowerBig');
+    expect(stepClass(ext)).toBe('lowerSmall');
+    expect(stepClass(bench)).toBe('upperBig');
+    expect(stepClass(curl)).toBe('upperSmall');
+    expect(stepClass({ type: 'load', muscle: 'Листови', muscles2: ['Глутеус'] })).toBe('lowerSmall');
+    expect(stepKg(squat, 100)).toBe(5);
+    expect(stepKg(squat, 40)).toBe(2.5);
+    expect(stepKg(bench, 60)).toBe(2.5);
+    expect(stepKg(bench, 30)).toBe(1.25);
+    expect(stepKg(curl, 12)).toBe(1);
+    expect(stepKg(curl, 40)).toBe(2);
+    expect(stepKg(curl, 6)).toBe(1); // најмањи корак (тег/бучица), иако је то > 10 %
+    expect(stepKg(squat, 30)).toBe(2.5);
+    expect(stepKg({ ...curl, progStep: 2 }, 12)).toBe(2);
+    const p = (ex, kg, o) => progression(ex, S(3, { reps: 8, planReps: 8, weightKg: kg }), o);
+    expect(p(squat, 100)).toMatchObject({ dir: 'up', to: 105 });
+    expect(p(bench, 60)).toMatchObject({ dir: 'up', to: 62.5 });
+    expect(p(curl, 12)).toMatchObject({ dir: 'up', to: 13 });
+  });
+  it('RPE: претешко → исто, лако → двоструки корак', () => {
+    const hit = S(3, { reps: 8, planReps: 8, weightKg: 60 });
+    expect(progression(bench, hit, { rpe: 9 })).toMatchObject({ dir: 'hold', to: 60 });
+    expect(progression(bench, hit, { rpe: 6 })).toMatchObject({ dir: 'up', to: 62.5 + 2.5 });
+    expect(progression(bench, hit, { rpe: 7 })).toMatchObject({ dir: 'up', to: 62.5 });
+  });
+  it('двострука прогресија у опсегу 8–12', () => {
+    const r = { ...bench, repMin: 8, repMax: 12 };
+    expect(progression(r, S(3, { reps: 9, weightKg: 60 }))).toMatchObject({ dir: 'reps', to: 60, reps: 10 });
+    expect(progression(r, [...S(2, { reps: 12, weightKg: 60 }), { done: 1, reps: 11, weightKg: 60 }])).toMatchObject({ dir: 'reps', reps: 12 });
+    expect(progression(r, S(3, { reps: 12, weightKg: 60 }))).toMatchObject({ dir: 'up', to: 62.5, reps: 8 });
+    expect(progression(r, S(3, { reps: 7, weightKg: 60 }))).toMatchObject({ dir: 'hold', to: 60, reps: 8 });
+  });
+  it('застој два пута заредом → −10 %; ост. врсте', () => {
+    const miss = S(3, { reps: 6, planReps: 8, weightKg: 100 });
+    expect(progression(squat, miss, { prev2Sets: miss })).toMatchObject({ dir: 'down', to: 90 });
+    expect(progression(squat, miss)).toMatchObject({ dir: 'hold', to: 100 });
+    expect(progression({ type: 'bw' }, S(2, { reps: 10 }))).toMatchObject({ dir: 'reps', to: 11 });
+    expect(progression({ type: 'time' }, S(1, { durationSec: 45, planDurationSec: 45 }))).toMatchObject({ dir: 'up', to: 50 });
+    expect(progression({ type: 'time' }, S(1, { durationSec: 120 }))).toMatchObject({ to: 130 });
+    expect(progression(bench, [...S(2, { reps: 8, weightKg: 60 }), { done: 0 }]).reason).toBe('урађено 2 од 3 серије');
+    expect(progression(bench, [])).toBe(null);
+    expect(validateExercise({ name: 'X', type: 'load', repMin: 12, repMax: 8 }).repMin).toBeTruthy();
+    expect(validateExercise({ name: 'X', type: 'load', repMin: 8, repMax: 12, progStep: 1.25 })).toEqual({});
   });
   it('линк „Како се изводи“', () => {
     expect(howTo({ name: 'Чучањ са шипком' }).url).toBe('https://www.youtube.com/results?search_query=' + encodeURIComponent('Čučanj sa šipkom tehnika izvođenja'));

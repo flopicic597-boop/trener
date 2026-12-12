@@ -15,11 +15,16 @@ import { progression } from '../../domain/progression.js';
 import { howTo } from '../../domain/howto.js';
 
 const UNIT = { kg: (v) => fmtNum(v) + ' кг', reps: (v) => v + ' пон.', sec: (v) => fmtNum(v) + ' с' };
-/** Ред „Данас“: приједлог аутоматске прогресије (са дугметом да се упише у празне серије) */
+const PICO = { up: '📈', reps: '➕', hold: '↔', down: '📉' };
+/** Ред „Данас“: приједлог аутоматске прогресије (са дугметом да се упише у неурађене серије) */
 function progText(p, se) {
   if (!p) return '';
   const open = se.sets.some((x) => !x.done);
-  return `<div class="prev prog ${p.up ? 'up' : ''}">${p.up ? '📈' : '↔'} Данас: <b>${UNIT[p.kind](p.to)}</b> <span class="small muted">(${p.up ? 'прошли пут ' + p.reason + ' → +' + UNIT[p.kind](p.to - p.from) : p.reason + ' — задржи исто'})</span>${open ? ` <button class="btn sm" data-prog="${p.kind}:${p.to}" title="Упиши у неурађене серије">Примијени</button>` : ''}</div>`;
+  const main = p.kind === 'kg' ? UNIT.kg(p.to) + (p.reps ? ' × ' + p.reps : '') : UNIT[p.kind](p.to);
+  const delta = p.to !== p.from && p.kind !== 'reps' ? ` (${p.to > p.from ? '+' : '−'}${UNIT[p.kind](Math.abs(p.to - p.from))})` : '';
+  return `<div class="prev prog ${p.dir}"><span>${PICO[p.dir]} Данас: <b>${main}</b>${delta}</span>
+    <span class="small muted">Прошли пут: ${esc(p.reason)} → ${esc(p.rule)}.</span>
+    ${open ? `<button class="btn sm" data-prog="${p.kind}:${p.to}:${p.reps || ''}" title="Упиши приједлог у неурађене серије">Примијени</button>` : ''}</div>`;
 }
 
 /** 1200 → „20:00“ (минуте:секунде) */
@@ -286,7 +291,9 @@ async function drawExercises() {
   const progs = full.exercises.map((e, i) => {
     const ex = ctx.exMap.get(e.exerciseId);
     if (!prevs[i] || !ex || isCardio(ex)) return null;
-    return progression(ex, hist.sets.filter((x) => x.sessionId === prevs[i].session.id && x.exerciseId === e.exerciseId));
+    const p2 = previousFrom(hist.sets, hist.sessMap, e.exerciseId, prevs[i].session);
+    const setsOf = (s) => hist.sets.filter((x) => x.sessionId === s.id && x.exerciseId === e.exerciseId);
+    return progression(ex, setsOf(prevs[i].session), { rpe: prevs[i].session.rpe, prev2Sets: p2 ? setsOf(p2.session) : null });
   });
   const bests = exerciseBests(hist.sets, hist.sessMap, { excludeSessionId: ctx.session.id });
   const { opts } = ctx;
@@ -403,9 +410,10 @@ function bindExercises(root) {
       return redraw(repo.removeSessionExercise(seId));
     }
     if (b.dataset.prog) {
-      const [kind, v] = b.dataset.prog.split(':'), f = { kg: 'weightKg', reps: 'reps', sec: 'durationSec' }[kind];
+      const [kind, v, r] = b.dataset.prog.split(':');
+      const ch = kind === 'kg' ? { weightKg: Number(v), ...(r ? { planReps: Number(r) } : {}) } : kind === 'reps' ? { planReps: Number(v) } : { planDurationSec: Number(v) };
       const se = ctx.full.exercises.find((x) => x.id === seId);
-      return redraw(flushThen(async () => { for (const x of se.sets) if (!x.done) await repo.updateSet(x.id, { [f]: Number(v) }); }));
+      return redraw(flushThen(async () => { for (const x of se.sets) if (!x.done) await repo.updateSet(x.id, ch); }));
     }
     if (b.dataset.alltempo) return redraw(flushThen(() => repo.applyToAllSets(seId, { tempo: b.dataset.alltempo })));
     if (b.dataset.allrest) return redraw(flushThen(() => repo.applyToAllSets(seId, { restSec: Number(b.dataset.allrest) })));

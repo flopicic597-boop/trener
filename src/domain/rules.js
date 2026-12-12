@@ -128,6 +128,11 @@ export function validateExercise(x) {
   const e = {};
   if (!x.name || !x.name.trim()) e.name = 'Унесите назив вјежбе.';
   if (!['load', 'bw', 'time'].includes(x.type)) e.type = 'Изаберите врсту вјежбе.';
+  const okInt = (v) => v === null || v === undefined || (Number.isInteger(v) && v >= 1 && v <= 100);
+  if (!okInt(x.repMin) || !okInt(x.repMax)) e.repMin = 'Опсег понављања: цијели бројеви од 1 до 100.';
+  else if (x.repMin && x.repMax && x.repMin >= x.repMax) e.repMin = 'Опсег: „од“ мора бити мање од „до“ (нпр. 8–12).';
+  else if ((x.repMin && !x.repMax) || (!x.repMin && x.repMax)) e.repMin = 'Унесите оба броја опсега (нпр. 8 и 12) или ниједан.';
+  if (x.progStep !== null && x.progStep !== undefined && !(typeof x.progStep === 'number' && x.progStep > 0 && x.progStep <= 20)) e.progStep = 'Корак: број од 0,25 до 20 кг.';
   if (x.videoUrl && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(String(x.videoUrl).trim())) e.videoUrl = 'Линк до видеа мора почињати са https://';
   return e;
 }

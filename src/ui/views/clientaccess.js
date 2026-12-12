@@ -3,6 +3,8 @@
 import { repo, toast, confirmDlg, db } from '../core.js';
 import { esc, fmtDateTime } from '../../lib/util.js';
 import * as cloud from '../../sync/auto.js';
+import { nutTotals, cleanNuts } from '../../domain/nuts.js';
+import { MOOD_LABEL } from '../../domain/rules.js';
 
 const appUrl = () => new URL('vjezbac.html', location.href.split('#')[0]).href;
 
@@ -47,9 +49,14 @@ export async function renderClientAccess(root, c) {
       <div class="row"><button class="btn primary" id="ca-msg">Копирај поруку за клијента</button><button class="btn" id="ca-new">Нови код</button><button class="btn danger" id="ca-off">Укини приступ</button></div>
       <p class="small muted">Порука садржи везу, е-пошту и код — <b>не и лозинку</b> (њу дајте лично). „Нови код“: стари код престаје да ради, клијент уноси нови. ${cloud.shareProblem() ? `<br><span class="err">${esc(cloud.shareProblem())}</span>` : ''}</p>
       <p class="err" id="ca-err"></p></section>
+    ${funCard(c, done)}
     <section class="card pad stack"><h3>Потврђено са телефона</h3>
-      ${done.length ? `<div class="list">${done.slice(0, 20).map((x) => `<a class="litem" href="#/trening/${x.id}"><div class="grow"><b>${esc(x.programName || 'Тренинг')}</b><small>${esc(x.date)} · потврђено ${fmtDateTime(x.clientDoneAt)}${x.clientNote ? ' · „' + esc(x.clientNote) + '“' : ''}</small></div><span class="chip ${x.status === 'done' ? 'ok' : 'muted'}">${x.status === 'done' ? 'урађено' : esc(x.status)}</span></a>`).join('')}</div>` : '<p class="muted small">Још ништа није потврђено.</p>'}
+      ${done.length ? `<div class="list">${done.slice(0, 20).map((x) => `<a class="litem" href="#/trening/${x.id}"><div class="grow"><b>${esc(x.programName || 'Тренинг')}</b><small>${esc(x.date)} · потврђено ${fmtDateTime(x.clientDoneAt)}${x.bodyWeightKg ? ' · ⚖️ ' + esc(String(x.bodyWeightKg).replace('.', ',')) + ' kg' : ''}${x.mood ? ' · ' + esc(MOOD_LABEL[x.mood] || '') : ''}${c.vjFun && cleanNuts(x.clientNuts) ? ' · 🌰 ' + x.clientNuts.s + (x.clientNuts.b ? ' + велики' : '') : ''}${x.clientNote ? ' · „' + esc(x.clientNote) + '“' : ''}</small></div><span class="chip ${x.status === 'done' ? 'ok' : 'muted'}">${x.status === 'done' ? 'урађено' : esc(x.status)}</span></a>`).join('')}</div>` : '<p class="muted small">Још ништа није потврђено.</p>'}
     </section>`;
+  root.querySelector('#ca-fun').onchange = async (e) => {
+    try { await repo.saveClient({ id: c.id, vjFun: e.target.checked ? 1 : 0 }); toast(e.target.checked ? 'Укључено — на телефону стиже при сљедећем преносу.' : 'Искључено.'); renderClientAccess(root, await repo.getClient(c.id)); }
+    catch (x) { err(x); }
+  };
   const copy = async (t, ok) => { try { await navigator.clipboard.writeText(t); toast(ok); } catch { prompt('Копирајте:', t); } };
   root.querySelector('#ca-copyurl').onclick = () => copy(appUrl(), 'Веза је копирана.');
   root.querySelector('#ca-msg').onclick = () => copy(msg(), 'Порука је копирана — пошаљите је клијенту (Viber, WhatsApp, SMS).');
@@ -62,4 +69,15 @@ export async function renderClientAccess(root, c) {
     if (!(await confirmDlg(`Укинути приступ за <b>${esc(c.firstName)}</b>? Телефон више неће добијати ни слати тренинге. Све што је већ урађено остаје у профилу.`, { okText: 'Укини', danger: true }))) return;
     try { await cloud.revokeClientAccess(c.id); toast('Приступ је укинут.'); renderClientAccess(root, await repo.getClient(c.id)); } catch (e) { err(e); }
   };
+}
+
+/** „Вјеверица“: роза тема и љешници у апликацији клијента — укључује се само за одређени профил */
+function funCard(c, done) {
+  const t = nutTotals(done);
+  return `<section class="card pad stack"><div class="row between"><h3>🐿️ Вјеверица</h3>
+      <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="ca-fun" ${c.vjFun ? 'checked' : ''}> <b>${c.vjFun ? 'укључено' : 'искључено'}</b></label></div>
+    <p class="small muted">Апликација клијента добија роза тему са вјеверицом и љешнике: свака урађена серија = мали љешник, комплетно урађен тренинг = велики љешник. Клијент их на крају тренинга сакупи и пошаље вама.</p>
+    ${c.vjFun ? `<div class="cmp"><div class="c"><div class="lbl">Мали љешници</div><div class="v">🌰 ${t.s}</div><div class="small muted">урађене серије</div></div>
+      <div class="c"><div class="lbl">Велики љешници</div><div class="v">🌰 ${t.b}</div><div class="small muted">комплетни тренинзи</div></div>
+      <div class="c"><div class="lbl">Тренинга са љешницима</div><div class="v">${t.sessions}</div></div></div>` : ''}</section>`;
 }

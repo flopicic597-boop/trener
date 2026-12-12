@@ -1,0 +1,164 @@
+// „Мој тренинг“ — додаци: тајмер одмора и штоперица, сличице (вјеверица, љешник) и
+// сакупљање љешника на крају тренинга.
+
+/* ---------------- сличице (нацртано за ову апликацију) ---------------- */
+export function nutSvg(big = false, size = 28) {
+  const husk = big ? `<path d="M7 15c2-6 6-9 13-10 7 1 11 4 13 10-3-2-5-2-6 0-2-2-5-2-7 0-2-2-5-2-7 0-1-2-3-2-6 0z" fill="#7aa84a"/><path d="M11 9c2-1 4-4 4-7M29 9c-2-1-4-4-4-7" stroke="#5c8a34" stroke-width="2" stroke-linecap="round" fill="none"/>` : '';
+  return `<svg class="vj-nut${big ? ' big' : ''}" width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true">
+    <path d="M20 7c8 2 13 10 12 19-1 6-6 10-12 10S9 32 8 26C7 17 12 9 20 7z" fill="#b5682f"/>
+    <path d="M20 7c-5 3-8 10-7 18 0 5 3 9 7 11-6 0-11-4-12-10C7 17 12 9 20 7z" fill="#9a5424"/>
+    <ellipse cx="20" cy="31.5" rx="8.5" ry="4" fill="#e6c79c"/>
+    <path d="M25 13c2 2 3 5 3 8" stroke="#e7a06a" stroke-width="2" stroke-linecap="round" fill="none" opacity=".8"/>
+    ${husk}</svg>`;
+}
+
+export function squirrelSvg(cls = 'vj-squirrel') {
+  return `<svg class="${cls}" viewBox="0 0 200 200" aria-hidden="true">
+    <path d="M118 176c40 2 70-22 70-58 0-26-16-38-30-46 10-8 14-22 6-36-8-15-30-18-42-6-14 13-8 33 6 38 12 4 22 16 20 34-2 24-22 40-44 46z" fill="#c9773d"/>
+    <path d="M152 46c-6-8-18-8-24-2-7 8-3 19 6 22" stroke="#e7a06a" stroke-width="5" stroke-linecap="round" fill="none" opacity=".7"/>
+    <ellipse cx="98" cy="138" rx="38" ry="44" fill="#d98a4a"/>
+    <ellipse cx="88" cy="146" rx="22" ry="30" fill="#f7dcc0"/>
+    <circle cx="80" cy="80" r="29" fill="#d98a4a"/>
+    <path d="M74 58l2-28c6 6 12 14 13 24z" fill="#c9773d"/><path d="M77 52l1-14c3 3 6 7 6 12z" fill="#f3b8c9"/>
+    <path d="M76 30c-2-5 0-9 3-11" stroke="#c9773d" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <ellipse cx="60" cy="90" rx="14" ry="11" fill="#f7dcc0"/>
+    <circle cx="48" cy="86" r="4" fill="#4a2a18"/>
+    <circle cx="73" cy="74" r="5" fill="#2e1a10"/><circle cx="74.6" cy="72.4" r="1.7" fill="#fff"/>
+    <circle cx="82" cy="94" r="6" fill="#f59ab8" opacity=".55"/>
+    <path d="M55 98c3 3 7 3 10 0" stroke="#4a2a18" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <g transform="translate(46 104) scale(.9)">${nutSvg(false, 40).replace(/<svg[^>]*>|<\/svg>/g, '')}</g>
+    <ellipse cx="60" cy="122" rx="9" ry="7" fill="#c9773d"/><ellipse cx="78" cy="124" rx="9" ry="7" fill="#c9773d"/>
+    <ellipse cx="78" cy="181" rx="16" ry="7" fill="#c9773d"/><ellipse cx="114" cy="181" rx="16" ry="7" fill="#c9773d"/>
+  </svg>`;
+}
+
+/* ---------------- звук и вибрација ---------------- */
+let ac = null;
+/** Мора се позвати из додира (iOS дозвољава звук тек послије додира) */
+export function unlockAudio() {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+  } catch { /* без звука */ }
+}
+export function beep(times = 3) {
+  try { navigator.vibrate?.([220, 120, 220, 120, 400]); } catch { /* */ }
+  if (!ac) return;
+  const t0 = ac.currentTime;
+  for (let i = 0; i < times; i++) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = i === times - 1 ? 1175 : 880;
+    g.gain.setValueAtTime(0.0001, t0 + i * 0.32);
+    g.gain.exponentialRampToValueAtTime(0.5, t0 + i * 0.32 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.32 + (i === times - 1 ? 0.45 : 0.22));
+    o.connect(g).connect(ac.destination);
+    o.start(t0 + i * 0.32); o.stop(t0 + i * 0.32 + 0.5);
+  }
+}
+
+/* ---------------- тајмер: одмор (одбројава) и штоперица (броји) ---------------- */
+const mmss = (sec) => { const s = Math.max(0, Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+/**
+ * Један тајмер на дну екрана. Рачуна по сату (Date.now), па тачно ради и кад се екран
+ * угаси или апликација оде у позадину.
+ */
+export function createTimer() {
+  let t = null, iv = null, wake = null, hideTo = null;
+  const el = document.createElement('div');
+  el.className = 'vj-timer'; el.hidden = true; el.setAttribute('role', 'timer'); el.setAttribute('aria-live', 'off');
+  document.body.append(el);
+
+  const lock = async () => { try { wake = wake || (await navigator.wakeLock?.request('screen')) || null; } catch { wake = null; } };
+  const unlock = () => { try { wake?.release(); } catch { /* */ } wake = null; };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && t) { lock(); tick(); } });
+
+  function stop() { clearInterval(iv); iv = null; t = null; unlock(); clearTimeout(hideTo); el.hidden = true; el.className = 'vj-timer'; document.body.classList.remove('vj-has-timer'); }
+  function show() { clearTimeout(hideTo); el.hidden = false; document.body.classList.add('vj-has-timer'); clearInterval(iv); iv = setInterval(tick, 250); lock(); tick(); }
+
+  function tick() {
+    if (!t) return;
+    const now = Date.now();
+    if (t.mode === 'rest') {
+      const left = (t.end - now) / 1000;
+      if (left <= 0) {
+        if (!t.rang) { t.rang = true; beep(3); }
+        el.className = 'vj-timer go';
+        el.innerHTML = `<div class="vj-t-main"><span class="vj-t-lbl">Одмор је готов</span><b class="vj-t-time">Сљедећа серија! 💪</b></div><button type="button" class="vj-t-btn" data-t="x">У реду</button>`;
+        clearInterval(iv); iv = null; unlock();
+        hideTo = setTimeout(stop, 8000);
+        return;
+      }
+      const pct = Math.max(0, Math.min(100, 100 - (left / t.total) * 100));
+      el.className = 'vj-timer rest';
+      el.innerHTML = `<div class="vj-t-bar" style="width:${pct}%"></div><div class="vj-t-main"><span class="vj-t-lbl">Одмор</span><b class="vj-t-time">${mmss(Math.ceil(left))}</b></div>
+        <button type="button" class="vj-t-btn" data-t="-15" aria-label="15 секунди мање">−15</button><button type="button" class="vj-t-btn" data-t="15" aria-label="15 секунди више">+15</button><button type="button" class="vj-t-btn" data-t="x">Прескочи</button>`;
+    } else {
+      const sec = (now - t.start) / 1000;
+      if (t.plan && sec >= t.plan && !t.rang) { t.rang = true; beep(2); }
+      el.className = 'vj-timer watch' + (t.plan && sec >= t.plan ? ' reached' : '');
+      el.innerHTML = `<div class="vj-t-main"><span class="vj-t-lbl">${t.label || 'Штоперица'}${t.plan ? ` · циљ ${mmss(t.plan)}` : ''}</span><b class="vj-t-time">${mmss(Math.floor(sec))}</b></div>
+        <button type="button" class="vj-t-btn primary" data-t="stop">${t.onStop ? 'Стоп и упиши' : 'Стоп'}</button><button type="button" class="vj-t-btn" data-t="x" aria-label="Одустани">✕</button>`;
+    }
+  }
+
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-t]'); if (!b || !t) { if (b) stop(); return; }
+    unlockAudio();
+    const a = b.dataset.t;
+    if (a === 'x') return stop();
+    if (a === 'stop') {
+      const sec = Math.round((Date.now() - t.start) / 1000), cb = t.onStop;
+      stop();
+      if (cb) await cb(sec); else showResult(sec);
+      return;
+    }
+    const d = Number(a);
+    if (t.mode === 'rest' && d) { t.end += d * 1000; t.total = Math.max(t.total + d, 5); tick(); }
+  });
+
+  function showResult(sec) {
+    el.hidden = false; el.className = 'vj-timer go'; document.body.classList.add('vj-has-timer');
+    el.innerHTML = `<div class="vj-t-main"><span class="vj-t-lbl">Штоперица</span><b class="vj-t-time">${mmss(sec)}</b></div><button type="button" class="vj-t-btn" data-t="x">У реду</button>`;
+    hideTo = setTimeout(stop, 10000);
+  }
+
+  return {
+    /** одмор послије серије */
+    rest(sec) { unlockAudio(); t = { mode: 'rest', end: Date.now() + sec * 1000, total: sec }; show(); },
+    /** штоперица; onStop(sec) — упис у серију (или ништа за слободну штоперицу) */
+    watch({ plan = null, label = '', onStop = null } = {}) { unlockAudio(); t = { mode: 'watch', start: Date.now(), plan, label, onStop }; show(); },
+    get mode() { return t?.mode || null; },
+    stop,
+  };
+}
+
+/* ---------------- љешници на крају тренинга ---------------- */
+/** Прекривач са расутим љешницима; „Сакупи“ их убаци у корпу. Резолвује true (сакупљено) или false. */
+export function collectNuts({ s, b, first = '' }) {
+  return new Promise((resolve) => {
+    const ov = document.createElement('div');
+    ov.className = 'vj-nutov';
+    const small = Math.min(s, 40); // више од 40 се не црта (број је ипак тачан)
+    const pos = Array.from({ length: small + b }, (_, i) => ({ x: 8 + ((i * 37) % 84), y: 8 + ((i * 53 + (i % 3) * 11) % 52), r: ((i * 47) % 50) - 25, big: b && i === small }));
+    ov.innerHTML = `<div class="vj-nutbox" role="dialog" aria-modal="true" aria-label="Сакупи љешнике">
+      <div class="vj-nutfield">${pos.map((p, i) => `<span class="vj-nf${p.big ? ' big' : ''}" style="left:${p.x}%;top:${p.y}%;--r:${p.r}deg;--d:${i * 18}ms">${nutSvg(p.big, p.big ? 54 : 30)}</span>`).join('')}
+        <div class="vj-basket">${squirrelSvg('vj-sq-mini')}</div></div>
+      <h2>${first ? 'Браво, ' + first + '!' : 'Браво!'} 🐿️</h2>
+      <p class="vj-nutsum"><b>${s}</b> ${s === 1 ? 'љешник' : 'љешника'} за урађене серије${b ? ` <br>+ <b>1 велики љешник</b> за комплетан тренинг!` : '<br><span class="vj-muted">Велики љешник стиже кад урадиш све серије.</span>'}</p>
+      <button type="button" class="vj-btn primary big" data-n="go">🧺 Сакупи и пошаљи</button>
+      <button type="button" class="vj-btn ghost" data-n="no">Не сада</button></div>`;
+    document.body.append(ov);
+    requestAnimationFrame(() => ov.classList.add('in'));
+    ov.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-n]')?.dataset.n;
+      if (a === 'no') { ov.remove(); resolve(false); }
+      if (a === 'go') {
+        unlockAudio();
+        ov.querySelectorAll('[data-n]').forEach((x) => (x.disabled = true));
+        ov.classList.add('collect');
+        setTimeout(() => { ov.remove(); resolve(true); }, 1300);
+      }
+    });
+  });
+}

@@ -6,14 +6,15 @@
 import { nowIso } from '../lib/util.js';
 import { encryptText, decryptText } from './crypto.js';
 import { validateSet, validateSessionExtra } from '../domain/rules.js';
+import { cleanNuts, cleanExNotes, validateClientCheckin } from '../domain/nuts.js';
 
 export const SHARE_DAYS_BACK = 120; // колико старих тренинга клијент види (поред будућих)
 
 /** Поља која се дијеле (тренерове напомене о тренингу, налази, уплате и сл. се НЕ дијеле) */
 const KEEP = {
-  clients: ['id', 'firstName', 'createdAt', 'updatedAt', 'deleted'],
-  exercises: ['id', 'name', 'category', 'type', 'createdAt', 'updatedAt', 'deleted'],
-  sessions: ['id', 'clientId', 'date', 'time', 'programName', 'status', 'energy', 'soreness', 'stress', 'clientNote', 'clientDoneAt', 'createdAt', 'updatedAt', 'deleted'],
+  clients: ['id', 'firstName', 'vjFun', 'createdAt', 'updatedAt', 'deleted'],
+  exercises: ['id', 'name', 'category', 'type', 'videoUrl', 'createdAt', 'updatedAt', 'deleted'],
+  sessions: ['id', 'clientId', 'date', 'time', 'programName', 'status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes', 'createdAt', 'updatedAt', 'deleted'],
   sessionExercises: ['id', 'sessionId', 'exerciseId', 'position', 'note', 'createdAt', 'updatedAt', 'deleted'],
   sets: ['id', 'sessionId', 'sessionExerciseId', 'exerciseId', 'position', 'planReps', 'planWeightKg', 'planDurationSec', 'planDistanceKm', 'planZone',
     'reps', 'weightKg', 'durationSec', 'distanceKm', 'avgHr', 'zone', 'tempo', 'restSec', 'done', 'createdAt', 'updatedAt', 'deleted'],
@@ -23,7 +24,7 @@ export const SHARE_TABLES = Object.keys(KEEP);
 /** Поља која клијент смије да мијења */
 export const CLIENT_FIELDS = {
   sets: ['done', 'reps', 'weightKg', 'durationSec', 'distanceKm', 'avgHr', 'zone'],
-  sessions: ['status', 'energy', 'soreness', 'stress', 'clientNote', 'clientDoneAt'],
+  sessions: ['status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes'],
 };
 const CLIENT_STATUS = ['planned', 'active', 'done'];
 
@@ -83,12 +84,15 @@ export async function mergeFromClient(db, tbl, rec, clientId) {
   if (tbl === 'sessions') {
     if (local.status === 'skipped' || (ch.status !== undefined && !CLIENT_STATUS.includes(ch.status))) delete ch.status;
     if (typeof ch.clientNote === 'string') ch.clientNote = ch.clientNote.slice(0, 2000);
-    if (Object.keys(validateSessionExtra({ ...local, ...ch })).length) return false;
+    if ('clientNuts' in ch) ch.clientNuts = cleanNuts(ch.clientNuts);
+    if ('clientExNotes' in ch) ch.clientExNotes = cleanExNotes(ch.clientExNotes);
+    if (Object.keys(validateSessionExtra({ ...local, ...ch })).length || validateClientCheckin({ ...local, ...ch })) return false;
   } else {
     ch.done = ch.done ? 1 : 0;
     if (Object.keys(validateSet({ ...local, ...ch })).length) return false;
   }
-  const changed = Object.keys(ch).some((k) => (local[k] ?? null) !== (ch[k] ?? null));
+  const same = (a, b) => (a && typeof a === 'object') || (b && typeof b === 'object') ? JSON.stringify(a ?? null) === JSON.stringify(b ?? null) : (a ?? null) === (b ?? null);
+  const changed = Object.keys(ch).some((k) => !same(local[k], ch[k]));
   await db.table(tbl).put({ ...local, ...ch, clientAt: rec.updatedAt, ...(changed ? { updatedAt: laterIso(local.updatedAt) } : {}) });
   return changed;
 }

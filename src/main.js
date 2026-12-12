@@ -17,6 +17,7 @@ import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import { repo, flushSaves, hasUnsaved, ICONS, lastBackupText, toast, applyLook, getLook } from './ui/core.js';
 import * as clients from './ui/views/clients.js';
+import * as todayView from './ui/views/today.js';
 import * as client from './ui/views/client.js';
 import * as session from './ui/views/session.js';
 import * as programs from './ui/views/programs.js';
@@ -37,6 +38,7 @@ import * as monthreport from './ui/views/monthreport.js';
 import { loadLab } from './data/lab.js';
 import { esc } from './lib/util.js';
 import * as cloud from './sync/auto.js';
+import { backupState } from './domain/today.js';
 
 /** Лого: иста слика као икона апликације (иницијали ЛФ, црна и златна) — слика, а не текст,
  *  јер писаног фонта нема на iPhone-у и Android-у */
@@ -50,12 +52,14 @@ const ICO_LAB = ico('<path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1
 const ICO_REC = ico('<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>');
 const ICO_PLAN = ico('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>');
 const ICO_FOLDER = ico('<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16.5h5"/>');
+const ICO_HOME = ico('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>');
 const ICO_CALC = ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>');
 
 /** Два радна простора: ЕВИДЕНЦИЈА (клијенти и рад са њима) и ЛАБ (радионица за садржај) */
 const WORKSPACES = [
-  ['ev', 'Евиденција', 'klijenti', [
+  ['ev', 'Евиденција', 'danas', [
     ['Клијенти', [
+      ['danas', 'Данас', ICO_HOME],
       ['klijenti', 'Клијенти', ICONS.users],
       ['kartoni', 'Картони клијената', ICO_FOLDER],
       ['raspored', 'Распоред', ICONS.cal],
@@ -87,9 +91,10 @@ const WORKSPACES = [
   ]],
 ];
 const wsOf = (nav) => (WORKSPACES.find(([, , , groups]) => groups.some(([, items]) => items.some((i) => i[0] === nav))) || WORKSPACES[0])[0];
-const lastIn = { ev: '#/klijenti', lab: '#/lab' }; // посљедња страница у сваком простору
+const lastIn = { ev: '#/danas', lab: '#/lab' }; // посљедња страница у сваком простору
 const navHtml = (groups, sec = 'nav-sec', wrap = (x) => x) => groups.map(([g, items]) => `<div class="${sec}">${g}</div>${wrap(items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}" title="${label}">${i}<span>${label}</span></a>`).join(''))}`).join('');
 const ROUTES = {
+  danas: [todayView.render, 'danas'],
   klijenti: [clients.render, 'klijenti'],
   klijent: [client.render, 'klijenti'],
   kartoni: [dossier.render, 'kartoni'],
@@ -120,6 +125,7 @@ const ROUTES = {
 
 /** Доња трака на телефону (iPhone): четири најчешћа дијела + „Још“ са цијелим менијем */
 const TABBAR = [
+  ['danas', 'Данас', ICO_HOME, ['danas']],
   ['klijenti', 'Клијенти', ICONS.users, ['klijenti', 'kartoni']],
   ['raspored', 'Распоред', ICONS.cal, ['raspored']],
   ['programi', 'Тренинг', ICONS.dumbbell, ['programi', 'gotovi-programi', 'biblioteka', 'atlas']],
@@ -152,14 +158,14 @@ function shell() {
 
 async function route() {
   await flushSaves();
-  const parts = (location.hash.replace(/^#\/?/, '') || 'klijenti').split('/').map(decodeURIComponent);
+  const parts = (location.hash.replace(/^#\/?/, '') || 'danas').split('/').map(decodeURIComponent);
   const [view, ...params] = parts;
-  const [fn, navKey] = ROUTES[view] || ROUTES.klijenti;
+  const [fn, navKey] = ROUTES[view] || ROUTES.danas;
   const nav = view === 'ishrana' && params[0] === 'posno-fit' ? 'ishrana/posno-fit' : navKey;
   const ws = wsOf(nav);
-  lastIn[ws] = location.hash || '#/klijenti';
+  lastIn[ws] = location.hash || '#/danas';
   document.querySelectorAll('[data-wsnav]').forEach((n) => { n.hidden = n.dataset.wsnav !== ws; });
-  document.querySelectorAll('[data-ws]').forEach((a) => { const on = a.dataset.ws === ws; a.classList.toggle('on', on); a.setAttribute('aria-selected', on); a.href = on ? (a.dataset.ws === 'ev' ? '#/klijenti' : '#/lab') : lastIn[a.dataset.ws]; });
+  document.querySelectorAll('[data-ws]').forEach((a) => { const on = a.dataset.ws === ws; a.classList.toggle('on', on); a.setAttribute('aria-selected', on); a.href = on ? (a.dataset.ws === 'ev' ? '#/danas' : '#/lab') : lastIn[a.dataset.ws]; });
   document.getElementById('wsname').textContent = ws === 'lab' ? 'лаб' : 'евиденција';
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === nav));
   const tab = tabFor(nav);
@@ -180,7 +186,24 @@ async function route() {
 
 async function refreshBackupInfo() {
   const t = await lastBackupText();
-  for (const id of ['lastbk', 'lastbk2']) { const el = document.getElementById(id); if (el) el.textContent = t; }
+  const bk = backupState(await repo.getMeta('lastBackupAt'), Date.now(), cloud.status());
+  for (const id of ['lastbk', 'lastbk2']) {
+    const el = document.getElementById(id); if (!el) continue;
+    el.textContent = bk.syncOk ? '☁ аутоматски пренос' : t + (bk.due ? ' ⚠' : '');
+    el.classList.toggle('bk-due', bk.due);
+  }
+  return bk;
+}
+
+/* Подсјетник за резервну копију: једном дневно, кад копија није прављена 7+ дана (а пренос не ради) */
+async function backupReminder() {
+  const bk = await refreshBackupInfo();
+  if (!bk.due) return;
+  const key = 'trener-bk-podsjetnik', day = new Date().toISOString().slice(0, 10);
+  try { if (localStorage.getItem(key) === day) return; localStorage.setItem(key, day); } catch { /* */ }
+  if ((await repo.listClients({ includeArchived: true })).length === 0) return; // нема шта да се чува
+  if (location.hash.startsWith('#/danas') || !location.hash) return; // „Данас“ већ приказује упозорење
+  toast(bk.days === null ? 'Резервна копија још није направљена — Подаци и копије → Сачувај копију.' : `Резервна копија је стара ${bk.days} дана — направите нову (Подаци и копије).`, 'bad');
 }
 
 /* „Још“ на телефону: лист са цијелим менијем који излази одоздо */
@@ -258,7 +281,7 @@ document.addEventListener('backup-done', refreshBackupInfo);
   try { if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist(); } catch { /* */ }
   window.addEventListener('hashchange', route);
   await route();
-  refreshBackupInfo();
+  backupReminder();
   if (import.meta.env.PROD) setupUpdates();
   setupSync();
 })();

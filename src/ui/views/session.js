@@ -8,6 +8,7 @@ import { activeInjuries, injuryWarnings } from './health.js';
 import { e1rm, sessionLoad, exerciseBests, suggestKg, ageAt } from '../../domain/assessment.js';
 import { isCardio, muscleOf } from '../../data/muscle-groups.js';
 import { ZONES, hrMax, zoneRange } from '../../domain/cardio.js';
+import { startRest, startExercise, stopTimer } from '../timer.js';
 
 /** 1200 → „20:00“ (минуте:секунде) */
 export const fmtMin = (sec) => (sec === null || sec === undefined ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
@@ -18,6 +19,16 @@ export function zoneHelp(client, day) {
 }
 
 let ctx = null; // {session, client, exMap, opts, full}
+
+/** Сажетак картице „Датум, програм, самочувство и напор“ док је затворена */
+export function sumText(s) {
+  const p = [s.time, s.programName,
+    s.mood ? 'располож. ' + s.mood : null, s.sleep !== null && s.sleep !== undefined ? 'сан ' + fmtNum(s.sleep) + ' h' : null,
+    s.rpe ? 'RPE ' + s.rpe : null, s.durationMin ? s.durationMin + ' мин' : null].filter(Boolean);
+  return p.length ? p.join(' · ') : 'ништа није унесено — додирните да отворите';
+}
+const MORE_KEY = 'trener-trening-detalji';
+const moreOpen = () => { try { return localStorage.getItem(MORE_KEY) === '1'; } catch { return false; } };
 
 export async function render(main, [id]) {
   const full = await repo.getSessionFull(id);
@@ -34,16 +45,18 @@ export async function render(main, [id]) {
 
     ${activeInjuries(client).length ? `<div class="banner bad"><div><b>Активне повреде/ограничења:</b> ${activeInjuries(client).map((i) => esc(i.area) + (i.note ? ' — ' + esc(i.note) : '')).join('; ')}</div></div>` : ''}
     <section class="card pad stack">
+      <div class="field"><label>Статус</label><div class="statusbar" id="s-status">${STATUS_ORDER.map((k) => `<button data-st="${k}" class="st-${k} ${s.status === k ? 'on' : ''}" aria-pressed="${s.status === k}">${STATUS[k]}</button>`).join('')}</div></div>
+    </section>
+
+    <details class="card s-more" id="s-more"${moreOpen() ? ' open' : ''}>
+      <summary><span class="lbl">Датум, програм, самочувство и напор</span><span class="small muted" id="s-sum">${esc(sumText(s))}</span></summary>
+      <div class="pad stack">
       <div class="fgrid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
         <div class="field"><label for="s-date">Датум</label><input id="s-date" class="inp" type="date" value="${s.date}"></div>
         <div class="field"><label for="s-time">Вријеме (необавезно)</label><input id="s-time" class="inp" type="time" value="${esc(s.time || '')}"></div>
         <div class="field" style="grid-column:span 2"><label for="s-prog">Назив програма</label><input id="s-prog" class="inp" list="prognames" value="${esc(s.programName || '')}" autocomplete="off">
           <datalist id="prognames">${progNames.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div>
       </div>
-      <div class="field"><label>Статус</label><div class="statusbar" id="s-status">${STATUS_ORDER.map((k) => `<button data-st="${k}" class="st-${k} ${s.status === k ? 'on' : ''}" aria-pressed="${s.status === k}">${STATUS[k]}</button>`).join('')}</div></div>
-    </section>
-
-    <section class="card pad stack">
       <div class="row between"><div class="lbl">Расположење (1–5)</div><button class="btn ghost sm" data-act="mood-clear">Без уноса</button></div>
       <div class="moods" id="s-mood">${[1, 2, 3, 4, 5].map((v) => `<button class="mood ${s.mood === v ? 'on' : ''}" data-mood="${v}" aria-pressed="${s.mood === v}"><b>${v}</b><small>${MOOD_LABEL[v]}</small></button>`).join('')}</div>
       <p class="small muted" id="mood-txt">${s.mood ? `Изабрано: ${s.mood} – ${MOOD_LABEL[s.mood]}` : 'Није унесено (не рачуна се као нула).'}</p>
@@ -53,9 +66,8 @@ export async function render(main, [id]) {
       </div>
       <p class="err" id="sleep-err"></p>
       <div class="field"><label for="s-note">Напомена (необавезно)</label><textarea id="s-note" class="inp" rows="2">${esc(s.note || '')}</textarea></div>
-    </section>
 
-    <section class="card pad stack" id="effort">
+      <div class="stack" id="effort">
       <div class="lbl">Опоравак прије тренинга (1 = лоше, 5 = одлично)</div>
       <div class="fgrid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
         ${[['soreness', 'Бол у мишићима (1 = слаб, 5 = јак)'], ['energy', 'Енергија (1 = слаба, 5 = јака)'], ['stress', 'Стрес (1 = слаб, 5 = јак)']].map(([k, l]) => `<div class="field"><span class="small muted">${l}</span><div class="seg">${[1, 2, 3, 4, 5].map((v) => `<button data-rec="${k}" data-v="${v}" class="${s[k] === v ? 'on' : ''}">${v}</button>`).join('')}</div></div>`).join('')}
@@ -66,12 +78,13 @@ export async function render(main, [id]) {
       <div class="row" style="align-items:flex-end"><div class="field" style="width:150px"><label for="s-dur">Трајање (мин.)</label><input id="s-dur" class="inp" inputmode="numeric" value="${s.durationMin ?? ''}"></div>
         <div class="chips">${[30, 45, 60, 75, 90].map((v) => `<button class="qchip" data-dur="${v}">${v}</button>`).join('')}</div>
         <span class="small muted" id="s-load">${sessionLoad({ ...s, status: 'done' }) ? 'Оптерећење тренинга: <b>' + sessionLoad({ ...s, status: 'done' }) + '</b> (RPE × мин.)' : ''}</span></div>
-    </section>
-
-    <details class="card pad"><summary class="lbl" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Шта значи темпо (нпр. 3–1–1–0)?</summary><p class="small" style="margin-top:6px">${esc(TEMPO_HELP)}</p></details>
+      </div>
+      </div>
+    </details>
 
     <div id="exlist" class="stack"></div>
     <button class="btn primary big" data-act="addex">+ Додај вјежбу из библиотеке</button>
+    <details class="card pad"><summary class="lbl" style="cursor:pointer;min-height:36px;display:flex;align-items:center">Шта значи темпо (нпр. 3–1–1–0)?</summary><p class="small" style="margin-top:6px">${esc(TEMPO_HELP)}</p></details>
   </div>`;
 
   bindHeader(main);
@@ -81,11 +94,17 @@ export async function render(main, [id]) {
 /* ---------------- заглавље тренинга ---------------- */
 function bindHeader(main) {
   const s = ctx.session;
-  const upd = (changes) => save(async () => { ctx.session = await repo.updateSession(s.id, changes); return ctx.session; });
+  const sumEl = main.querySelector('#s-sum');
+  const resum = () => { if (sumEl) sumEl.textContent = sumText(ctx.session); };
+  const upd = async (changes) => { const r = await save(async () => { ctx.session = await repo.updateSession(s.id, changes); return ctx.session; }); resum(); return r; };
+  const det = main.querySelector('#s-more');
+  det.ontoggle = () => { try { localStorage.setItem(MORE_KEY, det.open ? '1' : '0'); } catch { /* */ } };
+  // поља која се чувају са закашњењем (док се куца) освјежавају ctx при чувању
+  const qs = (key, ch) => queueSave(key, async () => { ctx.session = await repo.updateSession(s.id, ch()); resum(); return ctx.session; });
   main.querySelector('#s-date').onchange = async (e) => { if (!isValidDate(e.target.value)) return toast('Неисправан датум.', 'bad'); if (await upd({ date: e.target.value })) main.querySelector('.phead .muted').textContent = fmtDateLong(e.target.value); };
   main.querySelector('#s-time').onchange = (e) => { const v = e.target.value || null; if (v && !isValidTime(v)) return toast('Неисправно вријеме.', 'bad'); upd({ time: v }); };
-  main.querySelector('#s-prog').oninput = (e) => queueSave('s-prog', () => repo.updateSession(s.id, { programName: e.target.value.trim() }));
-  main.querySelector('#s-note').oninput = (e) => queueSave('s-note', () => repo.updateSession(s.id, { note: e.target.value }));
+  main.querySelector('#s-prog').oninput = (e) => qs('s-prog', () => ({ programName: e.target.value.trim() }));
+  main.querySelector('#s-note').oninput = (e) => qs('s-note', () => ({ note: e.target.value }));
   main.querySelectorAll('[data-st]').forEach((b) => (b.onclick = async () => {
     if (await upd({ status: b.dataset.st })) main.querySelectorAll('[data-st]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
   }));
@@ -122,8 +141,7 @@ function bindHeader(main) {
     sleepErr.textContent = bad ? 'Сан мора бити број између 0 и 24 (нпр. 7,5). Није сачувано.' : '';
     main.querySelectorAll('[data-sleep]').forEach((x) => x.classList.toggle('on', x.dataset.sleep !== '' && Number(x.dataset.sleep) === v));
     if (bad) return;
-    const fn = () => repo.updateSession(s.id, { sleep: v });
-    immediate ? save(fn) : queueSave('s-sleep', fn);
+    immediate ? upd({ sleep: v }) : qs('s-sleep', () => ({ sleep: v }));
   };
   sleepInp.oninput = () => setSleep(sleepInp.value, false);
   main.querySelectorAll('[data-sleep]').forEach((b) => (b.onclick = () => { sleepInp.value = b.dataset.sleep === '' ? '' : fmtNum(Number(b.dataset.sleep)); setSleep(sleepInp.value, true); }));
@@ -202,7 +220,7 @@ function cardioRow(ex, se, st, i) {
   const cell = (cls, f, lbl, v, ph, mode, plan = '') => `<div class="${cls}"><span class="mlbl">${lbl}</span><input class="inp num" data-f="${f}" inputmode="${mode}" value="${esc(v)}" placeholder="${ph}" aria-label="${lbl}, серија ${i + 1}">${plan}</div>`;
   return `<div class="setgrid ${st.done ? 'done' : ''}" data-set="${st.id}">
     <div class="no" aria-label="Серија ${i + 1}">${i + 1}</div>
-    ${cell('c-a', 'durationSec', 'Трајање (мин:сек)', fmtMin(st.durationSec), has(st.planDurationSec) ? fmtMin(st.planDurationSec) : 'нпр. 20:00', 'text', planLine(st.planDurationSec, fmtMin))}
+    ${cell('c-a', 'durationSec', 'Трајање (мин:сек)', fmtMin(st.durationSec), has(st.planDurationSec) ? fmtMin(st.planDurationSec) : 'нпр. 20:00', 'text', planLine(st.planDurationSec, fmtMin) + tmrBtn(st))}
     ${cell('c-b', 'distanceKm', 'Удаљеност (km)', val(st.distanceKm), has(st.planDistanceKm) ? fmtNum(st.planDistanceKm) : 'km', 'decimal', planLine(st.planDistanceKm))}
     ${cell('c-c', 'avgHr', 'Просјечни пулс', val(st.avgHr, String), 'отк/мин', 'numeric')}
     ${cell('c-d', 'zone', 'Зона (1–5)', val(st.zone, String), has(st.planZone) ? String(st.planZone) : '1–5', 'numeric', planLine(st.planZone, String))}
@@ -215,6 +233,9 @@ function cardioRow(ex, se, st, i) {
   </div>`;
 }
 
+/** Дугме штоперице за серију на вријеме: са планом одбројава, без плана броји навише */
+const tmrBtn = (st) => `<button class="btn sm tmr" data-tmr title="Штоперица: ${has(st.planDurationSec) ? 'одбројава од плана' : 'броји навише'}; при заустављању уписује вријеме">⏱ ${has(st.planDurationSec) ? fmtMin(st.planDurationSec) : 'Старт'}</button>`;
+
 function setRow(ex, se, st, i, b = null) {
   if (isCardio(ex)) return cardioRow(ex, se, st, i);
   const g = ghost(ex, st, b);
@@ -226,7 +247,7 @@ function setRow(ex, se, st, i, b = null) {
   return `<div class="setgrid ${st.done ? 'done' : ''}" data-set="${st.id}">
     <div class="no" aria-label="Серија ${i + 1}">${i + 1}</div>
     <div class="c-a"><span class="mlbl">${a.lbl}</span><input class="inp num" data-f="${a.f}" inputmode="${a.mode}" value="${esc(a.v)}" placeholder="${has(g.a) ? fmtNum(g.a) : a.ph}" aria-label="${a.lbl}, серија ${i + 1}">
-      ${a.plan !== null && a.plan !== undefined ? `<div class="plan">план ${fmtNum(a.plan)}</div>` : ''}</div>
+      ${a.plan !== null && a.plan !== undefined ? `<div class="plan">план ${fmtNum(a.plan)}</div>` : ''}${isTime ? tmrBtn(st) : ''}</div>
     <div class="c-b"><span class="mlbl">${kgLbl}</span><input class="inp num" data-f="weightKg" inputmode="decimal" value="${esc(val(st.weightKg))}" placeholder="${has(g.kg) ? fmtNum(g.kg) : ex.type === 'load' ? 'кг' : '—'}" aria-label="${kgLbl}, серија ${i + 1}">
       ${st.planWeightKg !== null && st.planWeightKg !== undefined ? `<div class="plan">план ${fmtNum(st.planWeightKg)}</div>` : ''}${g.sug && g.sug.kg ? `<div class="plan sug" title="Из процијењеног 1RM клијента">за ${g.sug.reps} пон. ≈ ${fmtNum(g.sug.kg)}</div>` : ''}</div>
     <div class="c-c"><span class="mlbl">Темпо</span><input class="inp num" data-f="tempo" value="${esc(fmtTempo(st.tempo))}" placeholder="3–1–1–0" aria-label="Темпо, серија ${i + 1}"></div>
@@ -325,11 +346,23 @@ function bindExercises(root) {
       }
       const ok = await save(() => repo.updateSet(setId, ch));
       if (ok && on) checkRecord(ok);
-      if (ok && on && ctx.session.status === 'planned') {
-        ctx.session = await repo.updateSession(ctx.session.id, { status: 'active' });
-        ctx.main.querySelectorAll('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === 'active'));
-      }
+      if (ok && on) return afterDone(ok);
+      if (ok) stopTimer();
       return ok && drawExercises();
+    }
+    if (b.hasAttribute('data-tmr')) {
+      await flushSaves();
+      const st = await repo.getSet(setId);
+      const ex = ctx.exMap.get(se.exerciseId);
+      const n = se.sets.findIndex((x) => x.id === setId) + 1;
+      startExercise({
+        planSec: st.planDurationSec, label: `${ex?.name || 'Вјежба'} · серија ${n}`,
+        onStop: async (sec) => {
+          const ok = await save(() => repo.updateSet(setId, { durationSec: sec, done: 1 }));
+          if (ok) { toast(`Уписано: ${fmtMin(sec)} (серија ${n})`); await afterDone(ok); }
+        },
+      });
+      return;
     }
     if (b.hasAttribute('data-prevcopy')) return redraw(flushThen(() => repo.copyPreviousSet(setId)));
     if (b.hasAttribute('data-dup')) return redraw(flushThen(() => repo.addSet(seId, setId)));
@@ -350,6 +383,19 @@ function bindExercises(root) {
     if (b.dataset.allzone) return redraw(flushThen(() => repo.applyToAllSets(seId, { zone: Number(b.dataset.allzone) })));
     if (b.dataset.alldur) return redraw(flushThen(() => repo.applyToAllSets(seId, { durationSec: Number(b.dataset.alldur) })));
   };
+}
+
+/** Послије урађене серије: тренинг прелази у „У току“, приказ се освјежава и креће пауза */
+async function afterDone(set) {
+  if (ctx.session.status === 'planned') {
+    ctx.session = await repo.updateSession(ctx.session.id, { status: 'active' });
+    ctx.main.querySelectorAll('[data-st]').forEach((x) => x.classList.toggle('on', x.dataset.st === 'active'));
+  }
+  await drawExercises();
+  const left = ctx.full.exercises.reduce((a, e) => a + e.sets.filter((x) => !x.done).length, 0);
+  if (!left) { stopTimer(); return toast('Све серије су урађене. 💪 Поставите статус „Завршен“.'); }
+  const ex = ctx.exMap.get(set.exerciseId);
+  if (!isCardio(ex || {})) startRest(set.restSec, 'Пауза · ' + (ex?.name || ''));
 }
 
 /** Прво сачувај све што се још куца, па онда изврши структурну измјену */

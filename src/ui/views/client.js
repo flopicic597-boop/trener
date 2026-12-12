@@ -15,6 +15,15 @@ import { renderClientBody } from './atlas.js';
 
 const st = { day: today(), month: monthStart(today()), cid: null };
 
+/** Картице профила у четири цјелине (на телефону се види цијели ред, без тражења у страну) */
+export const TAB_GROUPS = [
+  ['Тренинг', ['trening', 'istorija', 'programi', 'napredak']],
+  ['Тијело', ['karton', 'tijelo', 'nalazi', 'sastav']],
+  ['Здравље и исхрана', ['zdravlje', 'plan']],
+  ['Чланарина и приступ', ['clanarina', 'pristup']],
+];
+export const groupOf = (tab) => TAB_GROUPS.find(([, t]) => t.includes(tab)) || TAB_GROUPS[0];
+
 export async function render(main, [id, tab = 'trening']) {
   const c = await repo.getClient(id);
   if (!c) { main.innerHTML = '<div class="wrap"><p class="empty card">Клијент није пронађен.</p></div>'; return; }
@@ -33,7 +42,8 @@ export async function render(main, [id, tab = 'trening']) {
       <div class="row"><a class="btn primary" href="#/mjesecni/${id}">Мјесечни извјештај (PDF)</a><a class="btn" href="#/izvjestaj/${id}">Извјештај за период</a><button class="btn" data-act="edit">Измијени</button>
         <button class="btn ${c.archived ? '' : 'danger'}" data-act="arch">${c.archived ? 'Врати из архиве' : 'Архивирај'}</button></div>
     </div></div>
-    <nav class="tabs">${TABS.map(([k, v]) => `<a href="#/klijent/${id}/${k}" class="${k === tab ? 'on' : ''}">${v}</a>`).join('')}</nav>
+    <nav class="tabgroups" aria-label="Цјелине">${TAB_GROUPS.map(([g, ks]) => `<a href="#/klijent/${id}/${ks[0]}" class="${ks.includes(tab) ? 'on' : ''}">${g}</a>`).join('')}</nav>
+    <nav class="tabs subtabs">${TABS.filter(([k]) => groupOf(tab)[1].includes(k)).map(([k, v]) => `<a href="#/klijent/${id}/${k}" class="${k === tab ? 'on' : ''}">${v}</a>`).join('')}</nav>
     <div id="tab"></div></div>`;
   main.querySelector('[data-act="edit"]').onclick = () => clientForm(c, () => render(main, [id, tab]));
   main.querySelector('[data-act="arch"]').onclick = async () => {

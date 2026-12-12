@@ -4,10 +4,10 @@
 import Dexie from 'dexie';
 
 export const DB_NAME = 'trener-evidencija';
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /** Табеле које се извозе/увозе и синхронизују по стабилном id-у */
-export const SYNC_TABLES = ['clients', 'exercises', 'programs', 'sessions', 'sessionExercises', 'sets', 'options', 'payments', 'findings', 'attachments', 'packages', 'goals', 'recipes', 'mealPlans'];
+export const SYNC_TABLES = ['clients', 'exercises', 'programs', 'sessions', 'sessionExercises', 'sets', 'options', 'payments', 'findings', 'attachments', 'packages', 'goals', 'recipes', 'mealPlans', 'leads'];
 
 export const SCHEMA_V1 = {
   clients: 'id, updatedAt',
@@ -66,6 +66,9 @@ export function createDb(name = DB_NAME, opts = {}) {
 
   // Верзија 7: приступ за клијента — који запис је послат у везу са клијентом (локално, не извози се).
   db.version(7).stores({ shareBase: 'key' });
+
+  // Верзија 8: упити — будући клијенти (нпр. порука „ПЛАН“ са Instagram-а). Само нова табела.
+  db.version(8).stores({ leads: 'id, status, updatedAt' });
 
   return db;
 }

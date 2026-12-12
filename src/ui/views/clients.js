@@ -50,9 +50,9 @@ export async function render(main) {
 }
 
 /** Образац клијента (нови или измјена) */
-export async function clientForm(client, onSaved) {
+export async function clientForm(client, onSaved, preset = {}) {
   const opts = await repo.getOptions();
-  const c = client || { firstName: '', lastName: '', startDate: today(), goal: '', note: '', phone: '', email: '', sex: '', birthDate: '', heightCm: null, activity: null, consentDate: '', consentPhotos: 0 };
+  const c = client || { firstName: '', lastName: '', startDate: today(), goal: '', note: '', phone: '', email: '', sex: '', birthDate: '', heightCm: null, activity: null, consentDate: '', consentPhotos: 0, ...preset };
   const m = openModal({
     title: client ? 'Измјена клијента' : 'Нови клијент',
     body: `<form class="fgrid" id="cf" novalidate>

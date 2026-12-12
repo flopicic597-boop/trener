@@ -793,3 +793,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 .litem small strong{display:inline;color:var(--fg)}
 .qchip .muted{margin-left:5px}
+
+/* ---------- поруке ---------- */
+.msgbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.msgbtns .btn{justify-content:center;text-decoration:none}
+.msgbtns .wa{background:#25d366;color:#04210f;border-color:transparent;font-weight:700}
+.msgbtns .vb{background:#7360f2;color:#fff;border-color:transparent;font-weight:700}
+.msgbtns .disabled{opacity:.4;pointer-events:none}

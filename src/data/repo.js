@@ -5,6 +5,7 @@ import { uid, nowIso, today, sortBy } from '../lib/util.js';
 import { BUILTIN_EXERCISES } from './exercises-seed.js';
 import { DEFAULT_OPTIONS, validateClient, validateSession, validateSet, validateExercise, normalizeTempo } from '../domain/rules.js';
 import { validatePayment, validatePackage } from '../domain/membership.js';
+import { validateLead } from '../domain/business.js';
 import { validateGoal } from '../domain/goals.js';
 import { validateRecipe, validateMealPlan, nextOwnCode, emptyWeek } from '../domain/content.js';
 import { validateFinding } from '../domain/findings.js';
@@ -451,6 +452,19 @@ export function createRepo(db) {
       return put('mealPlans', JSON.parse(JSON.stringify(p)), isNew);
     },
     async deleteMealPlan(id) { return patch('mealPlans', id, { deleted: 1 }); },
+
+    /* ---------------- упити (будући клијенти) ---------------- */
+    async listLeads() { return (await db.leads.toArray()).filter(live).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')); },
+    async getLead(id) { const l = await db.leads.get(id); return live(l) ? l : null; },
+    async saveLead(data) {
+      const isNew = !data.id;
+      const base = isNew ? { id: uid(), name: '', phone: '', instagram: '', source: 'instagram', goal: '', note: '', status: 'new', nextDate: '', clientId: null } : (await db.leads.get(data.id)) || {};
+      const l = { ...base, ...data, id: base.id || data.id };
+      l.name = (l.name || '').trim();
+      check(validateLead(l));
+      return put('leads', l, isNew);
+    },
+    async deleteLead(id) { return patch('leads', id, { deleted: 1 }); },
 
     /* ---------------- пакети тренинга ---------------- */
     async listPackages({ clientId } = {}) {

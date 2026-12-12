@@ -63,6 +63,7 @@ export async function exerciseForm(ex, onSaved, presetName = '') {
       <div class="field"><label>Како се мјери</label><div class="seg" id="et">${Object.entries(TYPE_LABEL).map(([k, v]) => `<button type="button" data-t="${k}" class="${k === e.type ? 'on' : ''}">${v}</button>`).join('')}</div></div>
       <p class="small muted full">„Спољно оптерећење“: уносе се понављања и килограми, рачуна се обим. „Сопствена тежина“: понављања (килограми само као додатак, не рачуна се обим). „Трајање“: уноси се вријеме умјесто понављања.</p>
       <div class="field full"><label for="eno">Напомена</label><input id="eno" class="inp" name="note" value="${esc(e.note || '')}"></div>
+      <div class="field full"><label for="evu">Видео „Како се изводи“ (необавезно)</label><input id="evu" class="inp" name="videoUrl" inputmode="url" autocomplete="off" placeholder="https://youtu.be/… или Ваш Instagram reel" value="${esc(e.videoUrl || '')}"><small class="muted">Без линка апликација отвара YouTube претрагу за ову вјежбу.</small></div>
       <p class="err full" id="eerr"></p></form>`,
     foot: `<button class="btn" data-close>Одустани</button><button class="btn primary" id="esave">Сачувај</button>`,
   });
@@ -74,6 +75,7 @@ export async function exerciseForm(ex, onSaved, presetName = '') {
     // помоћне групе се памте само кад их тренер мијења (иначе остају аутоматске)
     if (secTouched) fd.muscles2 = [...m.querySelectorAll('#em2 input:checked')].map((c) => c.value).filter((g) => g !== fd.muscle);
     try {
+      fd.videoUrl = (fd.videoUrl || '').trim();
       const saved = await repo.saveExercise({ ...(ex ? { id: ex.id } : {}), ...fd, type });
       closeModal(); toast('Вјежба је сачувана.'); onSaved?.(saved);
     } catch (err) { m.querySelector('#eerr').textContent = err.message; }

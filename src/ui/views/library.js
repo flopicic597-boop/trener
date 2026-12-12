@@ -6,6 +6,7 @@ import { esc, normSearch } from '../../lib/util.js';
 import { TYPE_LABEL } from '../../data/exercises-seed.js';
 import { exerciseForm } from '../dialogs.js';
 import { MUSCLE_FAMILIES, familyOf, subLabel, muscleOf, secondaryOf, needsMuscle, isCardio, isMobility } from '../../data/muscle-groups.js';
+import { howTo } from '../../domain/howto.js';
 
 // подгрупа вјежбе: главна мишићна група, Кардио, Мобилност или „без групе“; партија = наслов
 const secOf = (e) => muscleOf(e) || (isCardio(e) ? 'Кардио' : isMobility(e) ? 'Мобилност' : '?');
@@ -28,7 +29,8 @@ export async function render(main, args) {
   const shownFams = st.fam ? [st.fam] : FAMS;
   const item = (e) => `<div class="litem" style="cursor:default">
       <div class="grow"><b>${esc(e.name)}</b><small>${needsMuscle(e) ? '<span class="chip bad">без мишићне групе</span>' : `<span class="chip mg">${esc(secOf(e))}</span>`}${secondaryOf(e).length ? ` <span class="muted">помоћне: ${esc(secondaryOf(e).join(', '))}</span>` : ''} · ${TYPE_LABEL[e.type]}${e.builtin ? '' : ' · <span class="chip accent">сопствена</span>'}${e.note ? ' · ' + esc(e.note) : ''}</small></div>
-      <div class="row"><button class="btn sm" data-edit="${e.id}">Измијени</button><button class="btn sm ghost" data-arc="${e.id}">${e.archived ? 'Врати' : 'Архивирај'}</button></div></div>`;
+      <div class="row">${vidBtn(e)}<button class="btn sm" data-edit="${e.id}">Измијени</button><button class="btn sm ghost" data-arc="${e.id}">${e.archived ? 'Врати' : 'Архивирај'}</button></div></div>`;
+  const vidBtn = (e) => { const h = howTo(e); return `<a class="btn sm ${h.own ? 'primary' : ''}" href="${esc(h.url)}" target="_blank" rel="noopener" title="${h.own ? 'Ваш видео' : 'YouTube претрага'}">▶ Како се изводи</a>`; };
   const nV = (n) => `${n} ${n === 1 ? 'вјежба' : 'вјежби'}`;
   const sections = shownFams.map((f) => {
     const subs = st.mg ? [st.mg] : subsOf(f);

@@ -128,6 +128,7 @@ export function validateExercise(x) {
   const e = {};
   if (!x.name || !x.name.trim()) e.name = 'Унесите назив вјежбе.';
   if (!['load', 'bw', 'time'].includes(x.type)) e.type = 'Изаберите врсту вјежбе.';
+  if (x.videoUrl && !/^https?:\/\/[^\s]+\.[^\s]+$/i.test(String(x.videoUrl).trim())) e.videoUrl = 'Линк до видеа мора почињати са https://';
   return e;
 }
 

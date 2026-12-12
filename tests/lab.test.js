@@ -53,7 +53,7 @@ describe('Лаб: сопствени рецепти и планови', () => {
     expect(w.days[0].tot.kcal).toBeCloseTo(RECIPE['7.01'].m[0][0] + RECIPE['11.06'].m[0][1], 0);
     expect(w.kcal).toBeGreaterThan(0);
     const file = await exportBackup(db);
-    expect(file.formatVersion).toBe(4);
+    expect(file.formatVersion).toBe(5);
     expect(file.data.mealPlans.length).toBe(1);
     expect(validateBackup(file).ok).toBe(true);
     await expect(repo.saveMealPlan({ name: '', days })).rejects.toThrow();

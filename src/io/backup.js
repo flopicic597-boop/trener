@@ -7,16 +7,17 @@ import { validatePayment, validatePackage } from '../domain/membership.js';
 import { validateGoal } from '../domain/goals.js';
 import { validateFinding } from '../domain/findings.js';
 import { validateRecipe, validateMealPlan } from '../domain/content.js';
+import { validateLead } from '../domain/business.js';
 
 export const FORMAT = 'trener-evidencija-backup';
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
 
 export const TABLE_LABEL = {
   clients: 'Клијенти', exercises: 'Вјежбе', programs: 'Програми', sessions: 'Тренинзи',
   sessionExercises: 'Вјежбе у тренинзима', sets: 'Серије', options: 'Изборне вриједности',
   payments: 'Уплате чланарине', findings: 'Налази и анализе', attachments: 'Приложене датотеке налаза',
-  packages: 'Пакети тренинга', goals: 'Циљеви', recipes: 'Рецепти (Лаб)', mealPlans: 'Планови исхране (Лаб)',
+  packages: 'Пакети тренинга', goals: 'Циљеви', recipes: 'Рецепти (Лаб)', mealPlans: 'Планови исхране (Лаб)', leads: 'Упити (будући клијенти)',
 };
 
 const baseKey = (t, id) => `${t}/${id}`;
@@ -87,6 +88,11 @@ export function migrateBackup(obj) {
     if (b.data && typeof b.data === 'object') for (const t of ['recipes', 'mealPlans']) if (b.data[t] === undefined) b.data[t] = [];
     b.formatVersion = 4;
   }
+  // formatVersion 4 → 5: упити (будући клијенти)
+  if (b.formatVersion === 4) {
+    if (b.data && typeof b.data === 'object' && b.data.leads === undefined) b.data.leads = [];
+    b.formatVersion = 5;
+  }
   return b;
 }
 
@@ -138,6 +144,7 @@ export function validateBackup(obj) {
       }
       if (t === 'clients') { const { firstName, lastName, ...rest } = validateClient(r); const m = Object.values(rest)[0]; if (m) errors.push(`${where}: ${m}`); }
       if (t === 'sessions') { const m = Object.values(validateSessionExtra(r))[0]; if (m) errors.push(`${where}: ${m}`); }
+      if (t === 'leads' && r.deleted === 0) { const e = Object.values(validateLead(r)); if (e.length) errors.push(`${where}: ${e[0]}`); }
       if (t === 'packages') { const e = Object.values(validatePackage(r)); if (e.length) errors.push(`${where}: ${e[0]}`); }
       if (t === 'goals') { const e = Object.values(validateGoal(r)); if (e.length) errors.push(`${where}: ${e[0]}`); }
       if (t === 'recipes' && r.deleted === 0) { const e = Object.values(validateRecipe(r)); if (e.length) errors.push(`${where}: ${e[0]}`); }
@@ -175,6 +182,7 @@ export function describeRecord(t, r, ctx = {}) {
     case 'goals': return `Циљ „${r.title}“${ctx.clientName ? ' · ' + ctx.clientName(r.clientId) : ''}`;
     case 'recipes': return `Рецепт „${r.name}“${r.baseCode ? ' (измијењен ' + r.baseCode + ')' : ''}`;
     case 'mealPlans': return `План исхране „${r.name}“`;
+    case 'leads': return `Упит „${r.name}“`;
     case 'attachments': return `Прилог „${r.name}“${ctx.clientName ? ' · ' + ctx.clientName(r.clientId) : ''}`;
     default: return r.id;
   }

@@ -11,6 +11,16 @@ import { ZONES, hrMax, zoneRange } from '../../domain/cardio.js';
 import { startRest, startExercise, stopTimer } from '../timer.js';
 import { previousFrom } from '../../data/repo.js';
 import { supersetGroups, groupLabel } from '../../domain/superset.js';
+import { progression } from '../../domain/progression.js';
+import { howTo } from '../../domain/howto.js';
+
+const UNIT = { kg: (v) => fmtNum(v) + ' кг', reps: (v) => v + ' пон.', sec: (v) => fmtNum(v) + ' с' };
+/** Ред „Данас“: приједлог аутоматске прогресије (са дугметом да се упише у празне серије) */
+function progText(p, se) {
+  if (!p) return '';
+  const open = se.sets.some((x) => !x.done);
+  return `<div class="prev prog ${p.up ? 'up' : ''}">${p.up ? '📈' : '↔'} Данас: <b>${UNIT[p.kind](p.to)}</b> <span class="small muted">(${p.up ? 'прошли пут ' + p.reason + ' → +' + UNIT[p.kind](p.to - p.from) : p.reason + ' — задржи исто'})</span>${open ? ` <button class="btn sm" data-prog="${p.kind}:${p.to}" title="Упиши у неурађене серије">Примијени</button>` : ''}</div>`;
+}
 
 /** 1200 → „20:00“ (минуте:секунде) */
 export const fmtMin = (sec) => (sec === null || sec === undefined ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
@@ -273,6 +283,11 @@ async function drawExercises() {
   if (!full.exercises.length) { root.innerHTML = '<p class="empty card">Тренинг још нема вјежби. Додајте вјежбу дугметом испод.</p>'; return; }
   const { hist } = ctx;
   const prevs = full.exercises.map((e) => previousFrom(hist.sets, hist.sessMap, e.exerciseId, ctx.session));
+  const progs = full.exercises.map((e, i) => {
+    const ex = ctx.exMap.get(e.exerciseId);
+    if (!prevs[i] || !ex || isCardio(ex)) return null;
+    return progression(ex, hist.sets.filter((x) => x.sessionId === prevs[i].session.id && x.exerciseId === e.exerciseId));
+  });
   const bests = exerciseBests(hist.sets, hist.sessMap, { excludeSessionId: ctx.session.id });
   const { opts } = ctx;
   const groups = supersetGroups(full.exercises);
@@ -282,8 +297,8 @@ async function drawExercises() {
     const doneN = se.sets.filter((x) => x.done).length;
     return `<section class="card exc${g ? ' ss' + (g.pos === 1 ? ' ss-first' : '') + (g.last ? ' ss-last' : '') : ''}" style="${katStyle(ex.category)}" id="se-${se.id}" data-se="${se.id}">
       <div class="exhead"><h3>${idx + 1}. ${esc(ex.name)}</h3>${g ? `<span class="chip ss-chip" title="${g.last ? 'Послије ове вјежбе пауза' : 'Без паузе — одмах сљедећа вјежба'}">${groupLabel(g)}</span>` : ''}<span class="kat" style="${katStyle(ex.category)}">${esc(ex.category)}</span>${muscleOf(ex) && muscleOf(ex) !== ex.category ? `<span class="chip">${esc(muscleOf(ex))}</span>` : ''}<span class="chip muted">${isCardio(ex) ? 'кардио' : TYPE_SHORT[ex.type]}</span><span class="chip ${doneN === se.sets.length && doneN ? 'ok' : 'muted'}">${doneN}/${se.sets.length}</span>${injuryWarnings(ctx.client, ex).length ? `<span class="chip bad" title="${esc(injuryWarnings(ctx.client, ex).join('; '))}">⚠ повреда: ${esc(injuryWarnings(ctx.client, ex)[0])}</span>` : ''}
-        <div class="row" style="gap:4px">${idx < full.exercises.length - 1 ? `<button class="btn sm ${se.linkNext ? 'primary' : ''}" data-link aria-pressed="${!!se.linkNext}" title="${se.linkNext ? 'Раздвоји од сљедеће вјежбе' : 'Споји са сљедећом вјежбом (суперсерија / кружни)'}">🔗 ${se.linkNext ? 'Спојено' : 'Споји'}</button>` : ''}<button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Помјери горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === full.exercises.length - 1 ? 'disabled' : ''} aria-label="Помјери доле">↓</button><button class="btn icon sm danger" data-rmex aria-label="Уклони вјежбу">✕</button></div></div>
-      <div class="prev">${prevText(ex, prevs[idx])}</div>${isCardio(ex) ? zoneHelp(ctx.client, ctx.session.date) : bestText(ex, bests.get(se.exerciseId))}
+        <div class="row" style="gap:4px"><a class="btn sm" href="${esc(howTo(ex).url)}" target="_blank" rel="noopener" title="Како се изводи (видео)" aria-label="Како се изводи">▶</a>${idx < full.exercises.length - 1 ? `<button class="btn sm ${se.linkNext ? 'primary' : ''}" data-link aria-pressed="${!!se.linkNext}" title="${se.linkNext ? 'Раздвоји од сљедеће вјежбе' : 'Споји са сљедећом вјежбом (суперсерија / кружни)'}">🔗 ${se.linkNext ? 'Спојено' : 'Споји'}</button>` : ''}<button class="btn icon sm" data-mv="-1" ${idx === 0 ? 'disabled' : ''} aria-label="Помјери горе">↑</button><button class="btn icon sm" data-mv="1" ${idx === full.exercises.length - 1 ? 'disabled' : ''} aria-label="Помјери доле">↓</button><button class="btn icon sm danger" data-rmex aria-label="Уклони вјежбу">✕</button></div></div>
+      <div class="prev">${prevText(ex, prevs[idx])}</div>${progText(progs[idx], se)}${isCardio(ex) ? zoneHelp(ctx.client, ctx.session.date) : bestText(ex, bests.get(se.exerciseId))}
       ${isCardio(ex) ? `<div class="presets"><span class="lbl">Трајање за све:</span>${[600, 900, 1200, 1800, 2700].map((d) => `<button class="qchip" data-alldur="${d}">${d / 60} мин</button>`).join('')}<span class="lbl" style="margin-left:10px">Зона за све:</span>${ZONES.map((Z) => `<button class="qchip" data-allzone="${Z.z}" title="${Z.name}">${Z.z}</button>`).join('')}</div>
       <div class="setgrid head"><div>Сер.</div><div>Трајање (мин:сек)</div><div>Удаљеност (km)</div><div>Пулс (просјек)</div><div>Зона</div><div>Готово</div><div>Напомена</div><div></div></div>` : `
       <div class="presets"><span class="lbl">Темпо за све:</span>${opts.tempoPresets.map((t) => `<button class="qchip" data-alltempo="${esc(t)}">${esc(fmtTempo(t))}</button>`).join('')}</div>
@@ -386,6 +401,11 @@ function bindExercises(root) {
       const ex = ctx.exMap.get(se.exerciseId);
       if (!(await confirmDlg(`Уклонити вјежбу „${esc(ex?.name || '')}“ и све њене серије из овог тренинга?`, { okText: 'Уклони', danger: true }))) return;
       return redraw(repo.removeSessionExercise(seId));
+    }
+    if (b.dataset.prog) {
+      const [kind, v] = b.dataset.prog.split(':'), f = { kg: 'weightKg', reps: 'reps', sec: 'durationSec' }[kind];
+      const se = ctx.full.exercises.find((x) => x.id === seId);
+      return redraw(flushThen(async () => { for (const x of se.sets) if (!x.done) await repo.updateSet(x.id, { [f]: Number(v) }); }));
     }
     if (b.dataset.alltempo) return redraw(flushThen(() => repo.applyToAllSets(seId, { tempo: b.dataset.alltempo })));
     if (b.dataset.allrest) return redraw(flushThen(() => repo.applyToAllSets(seId, { restSec: Number(b.dataset.allrest) })));

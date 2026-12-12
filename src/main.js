@@ -38,6 +38,9 @@ const VIEW = {
   lab: () => import('./ui/views/lab.js'),
   dossier: () => import('./ui/views/dossier.js'),
   monthreport: () => import('./ui/views/monthreport.js'),
+  leads: () => import('./ui/views/leads.js'),
+  income: () => import('./ui/views/income.js'),
+  progresscard: () => import('./ui/views/progresscard.js'),
 };
 const lazy = (v, fn = 'render') => async (main, params) => (await VIEW[v]())[fn](main, params);
 import { esc, fmtDateLong, isValidDate } from './lib/util.js';
@@ -57,6 +60,8 @@ const ICO_REC = ico('<path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M9 7c0-2 2-2 2
 const ICO_PLAN = ico('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>');
 const ICO_FOLDER = ico('<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16.5h5"/>');
 const ICO_HOME = ico('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>');
+const ICO_LEAD = ico('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>');
+const ICO_EURO = ico('<path d="M17 6.5A7 7 0 1 0 17 17.5"/><path d="M4 10h9M4 14h9"/>');
 const ICO_CALC = ico('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>');
 
 /** Два радна простора: ЕВИДЕНЦИЈА (клијенти и рад са њима) и ЛАБ (радионица за садржај) */
@@ -70,6 +75,10 @@ const WORKSPACES = [
       ['pregled', 'Преглед по данима', ICONS.list],
       ['napredak', 'Напредак', ICONS.chart],
       ['clanarine', 'Чланарине', ICONS.card],
+    ]],
+    ['Посао', [
+      ['upiti', 'Упити (нови клијенти)', ICO_LEAD],
+      ['prihodi', 'Приходи', ICO_EURO],
     ]],
     ['Подаци', [
       ['podaci', 'Подаци и копије', ICONS.data],
@@ -99,6 +108,9 @@ const lastIn = { ev: '#/danas', lab: '#/lab' }; // посљедња страни
 const navHtml = (groups, sec = 'nav-sec', wrap = (x) => x) => groups.map(([g, items]) => `<div class="${sec}">${g}</div>${wrap(items.map(([k, label, i]) => `<a href="#/${k}" data-nav="${k}" title="${label}">${i}<span>${label}</span></a>`).join(''))}`).join('');
 const ROUTES = {
   danas: [lazy('todayView'), 'danas'],
+  upiti: [lazy('leads'), 'upiti'],
+  prihodi: [lazy('income'), 'prihodi'],
+  kartica: [lazy('progresscard'), 'klijenti'],
   klijenti: [lazy('clients'), 'klijenti'],
   klijent: [lazy('client'), 'klijenti'],
   kartoni: [lazy('dossier'), 'kartoni'],

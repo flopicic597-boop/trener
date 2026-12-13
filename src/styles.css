@@ -962,3 +962,19 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .ptbl td:last-child .row{justify-content:flex-end}
   .ptbl td:last-child .btn{min-height:32px}
 }
+@media (max-width:640px){
+  /* филтери клијената: два по два, без реда који бјежи ван екрана */
+  .cfilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:visible;margin:0;padding:0}
+  .cfilters .qchip{white-space:normal;justify-content:center;text-align:center;line-height:1.2;padding:6px 8px;min-height:40px;font-size:13px}
+}
+.phone-only{display:none}
+@media (max-width:640px){
+  .phone-only{display:block}
+  /* картон: колоне по мјесецима само на већем екрану (почетно/посљедње/промјена остају) */
+  .tbl .mcol{display:none}
+  /* широка табела по мјесецима: прва колона стоји, остало се повлачи прстом */
+  .tsticky th:first-child,.tsticky td:first-child{position:sticky;left:0;z-index:1;background:var(--surface-solid)!important;box-shadow:1px 0 0 var(--line-2)}
+  /* картице у Исхрани (и сличне) — ломе се у више редова умјесто да бјеже ван екрана */
+  .tabs{flex-wrap:wrap;overflow:visible}
+  .tabs a{min-height:40px}
+}

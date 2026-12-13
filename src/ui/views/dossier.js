@@ -139,12 +139,12 @@ export async function renderDossier(root, c0, { standalone = false } = {}) {
   const tiles = [tile('tezina', 'Тјелесна маса'), tile('mast', 'Тјелесна маст'), tile('misici', 'Скелетни мишићи (SMM)'), tile('visceralna', 'Висцерална маст'), tile('struk', 'Обим струка')].join('');
 
   const groupHtml = (g) => `<section class="card"><div class="pad" style="padding-bottom:6px"><h3>${esc(g.name)}</h3></div>
-    <div class="tscroll"><table class="tbl"><thead><tr><th>Параметар</th><th class="r">Почетно</th><th class="r">Посљедње</th><th class="r">Промјена</th>${fMonths.map((m) => `<th class="r">${ymLabel(m)}</th>`).join('')}</tr></thead><tbody>
+    <div class="tscroll"><table class="tbl"><thead><tr><th>Параметар</th><th class="r">Почетно</th><th class="r">Посљедње</th><th class="r">Промјена</th>${fMonths.map((m) => `<th class="r mcol">${ymLabel(m)}</th>`).join('')}</tr></thead><tbody>
     ${g.rows.map((r) => `<tr><td>${esc(r.name)} <span class="small muted">${esc(r.unit)}</span></td>
       <td class="r num">${fmtNum(r.first.value, dec(r.unit))}<div class="small muted">${fmtDate(r.first.date)}</div></td>
       <td class="r num"><b>${fmtNum(r.last.value, dec(r.unit))}</b><div class="small muted">${r.n > 1 ? fmtDate(r.last.date) : ''}</div></td>
       <td class="r num">${deltaHtml(r.delta, r.verdict, r.unit)}</td>
-      ${fMonths.map((m) => `<td class="r num">${r.monthly[m] !== undefined ? fmtNum(r.monthly[m], dec(r.unit)) : '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}
+      ${fMonths.map((m) => `<td class="r num mcol">${r.monthly[m] !== undefined ? fmtNum(r.monthly[m], dec(r.unit)) : '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div></section>`;
 
   const strRows = [...str.entries()].map(([exId, o]) => {
@@ -152,15 +152,15 @@ export async function renderDossier(root, c0, { standalone = false } = {}) {
     return { ex: exMap.get(exId), exId, first: o[ms[0]], firstM: ms[0], best: Math.max(...Object.values(o)), last: o[ms[ms.length - 1]], n: ms.length, o };
   }).filter((r) => r.ex).sort((a, b) => b.n - a.n || a.ex.name.localeCompare(b.ex.name)).slice(0, 15);
   const strengthHtml = strRows.length ? `<section class="card"><div class="pad" style="padding-bottom:6px"><h3>Снага — процијењени 1RM (kg)</h3><p class="small muted">Најбоља серија у мјесецу по Epley формули (до 15 понављања). Промјена = најбољи наспрам првог мјесеца.</p></div>
-    <div class="tscroll"><table class="tbl"><thead><tr><th>Вјежба</th><th class="r">Први мј.</th><th class="r">Најбоље</th><th class="r">Промјена</th>${sMonths.map((m) => `<th class="r">${ymLabel(m)}</th>`).join('')}</tr></thead><tbody>
+    <div class="tscroll"><table class="tbl"><thead><tr><th>Вјежба</th><th class="r">Први мј.</th><th class="r">Најбоље</th><th class="r">Промјена</th>${sMonths.map((m) => `<th class="r mcol">${ymLabel(m)}</th>`).join('')}</tr></thead><tbody>
     ${strRows.map((r) => `<tr><td>${esc(r.ex.name)}</td><td class="r num">${fmtNum(r.first, 1)}<div class="small muted">${ymLabel(r.firstM)}</div></td><td class="r num"><b>${fmtNum(r.best, 1)}</b></td>
       <td class="r num">${r.n > 1 ? `<b class="${r.best > r.first ? 'up' : 'same'}">${sign(r.best - r.first)}</b> <span class="small muted">(${sign(((r.best - r.first) / r.first) * 100, 0)} %)</span>` : '<span class="muted">—</span>'}</td>
-      ${sMonths.map((m) => `<td class="r num">${r.o[m] ? fmtNum(r.o[m], 1) : '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}
+      ${sMonths.map((m) => `<td class="r num mcol">${r.o[m] ? fmtNum(r.o[m], 1) : '<span class="muted">·</span>'}</td>`).join('')}</tr>`).join('')}
     </tbody></table></div></section>` : '';
 
   const bd = (b, p) => { const x = b[p]; if (!x) return '<span class="muted">—</span>'; const dir = p === 'mast' ? -1 : p === 'misici' ? 1 : 0; const cls = x.delta === null || Math.abs(x.delta) < 0.05 || !dir ? '' : x.delta * dir > 0 ? 'up' : 'down'; return `${fmtNum(x.value, 1)}<div class="small ${cls}">${x.delta === null ? '' : sign(x.delta)}</div>`; };
   const monthHtml = mRows.length ? `<section class="card"><div class="pad" style="padding-bottom:6px"><h3>Напредак по мјесецима</h3><p class="small muted">Промјене тијела у односу на посљедње мјерење прије тог мјесеца. Рекорди = вјежбе код којих је оборен ранији најбољи 1RM.</p></div>
-    <div class="tscroll"><table class="tbl"><thead><tr><th>Мјесец</th><th class="r">Тренинзи</th><th class="r">Серије</th><th class="r">Обим (kg)</th><th class="r">Маса</th><th class="r">Маст</th><th class="r">Мишићи (SMM)</th><th class="r">Рекорди</th>${mp.mainLifts.filter((id) => exMap.get(id)).map((id) => `<th class="r">${esc(exMap.get(id).name)}</th>`).join('')}</tr></thead><tbody>
+    <p class="small muted phone-only" style="padding:0 14px 6px">↔ Табела је шира од екрана — повуци је прстом лијево-десно.</p><div class="tscroll"><table class="tbl tsticky"><thead><tr><th>Мјесец</th><th class="r">Тренинзи</th><th class="r">Серије</th><th class="r">Обим (kg)</th><th class="r">Маса</th><th class="r">Маст</th><th class="r">Мишићи (SMM)</th><th class="r">Рекорди</th>${mp.mainLifts.filter((id) => exMap.get(id)).map((id) => `<th class="r">${esc(exMap.get(id).name)}</th>`).join('')}</tr></thead><tbody>
     ${mRows.map((r) => `<tr><td><b>${ymLong(r.ym)}</b></td><td class="r num">${r.done}${r.missed || r.skipped ? `<div class="small down">пропуштено ${r.missed + r.skipped}</div>` : ''}</td><td class="r num">${r.setsDone || '—'}</td><td class="r num">${r.volume ? fmtInt(r.volume) : '—'}</td>
       <td class="r num">${bd(r.body, 'tezina')}</td><td class="r num">${bd(r.body, 'mast')}</td><td class="r num">${bd(r.body, 'misici')}</td><td class="r num">${r.prs ? `<b class="up">🏆 ${r.prs}</b>` : '—'}</td>
       ${mp.mainLifts.filter((id) => exMap.get(id)).map((id) => { const l = r.lifts.find((x) => x.exerciseId === id); return `<td class="r num">${l ? `${fmtNum(l.e1, 1)}${l.delta !== null ? `<div class="small ${l.delta > 0.01 ? 'up' : l.delta < -0.01 ? 'down' : 'same'}">${sign(l.delta)}</div>` : ''}` : '<span class="muted">·</span>'}</td>`; }).join('')}</tr>`).join('')}

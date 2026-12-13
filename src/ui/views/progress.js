@@ -192,8 +192,8 @@ function extraHtml(sessions, sets, exMap, from, to, client = null) {
         <p class="small muted">Велика разлика између група (нпр. много груди, мало леђа) указује на неравнотежу у програму.</p>` : NO_DATA}</section>
     ${cardioHtml(sessions, sets, exMap, from, to, client)}
     <section class="card pad stack"><h3>Лични рекорди (свих времена)</h3>
-      ${prs.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Вјежба</th><th class="r">Процијењени 1RM</th><th>Датум</th><th class="r">Највећа тежина</th><th>Датум</th></tr></thead><tbody>
-        ${prs.map((r) => `<tr><td>${esc(exMap.get(r.exerciseId)?.name || '?')}</td><td class="r num"><b>${r.best1rm === null ? '—' : fmtNum(r.best1rm, 1) + ' kg'}</b></td><td class="num">${fmtDate(r.best1rmDate)}</td><td class="r num">${fmtNum(r.bestKg)} kg × ${r.bestKgReps}</td><td class="num">${fmtDate(r.bestKgDate)}</td></tr>`).join('')}</tbody></table></div>` : NO_DATA}</section>`;
+      ${prs.length ? `<div class="tscroll"><table class="tbl"><thead><tr><th>Вјежба</th><th class="r">Процијењени 1RM</th><th class="mcol">Датум</th><th class="r">Највећа тежина</th><th class="mcol">Датум</th></tr></thead><tbody>
+        ${prs.map((r) => `<tr><td>${esc(exMap.get(r.exerciseId)?.name || '?')}</td><td class="r num"><b>${r.best1rm === null ? '—' : fmtNum(r.best1rm, 1) + ' kg'}</b><div class="small muted phone-only">${fmtDate(r.best1rmDate)}</div></td><td class="num mcol">${fmtDate(r.best1rmDate)}</td><td class="r num">${fmtNum(r.bestKg)} kg × ${r.bestKgReps}<div class="small muted phone-only">${fmtDate(r.bestKgDate)}</div></td><td class="num mcol">${fmtDate(r.bestKgDate)}</td></tr>`).join('')}</tbody></table></div>` : NO_DATA}</section>`;
 }
 
 /** Кардио: вријеме, удаљеност, пулс, минуте по зонама, по седмицама и по врсти кардија */

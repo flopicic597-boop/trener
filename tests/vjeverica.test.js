@@ -213,3 +213,15 @@ describe('исхрана у апликацији клијента', () => {
     expect(all.length).toBeGreaterThan(50);
   });
 });
+
+describe('списак за куповину', () => {
+  it('сабира исте састојке', async () => {
+    const { shopRows, loadRecipes } = await import('../src/client/food.js');
+    loadRecipes([]);
+    const one = shopRows({ items: [{ code: '7.01', size: 0 }] });
+    const two = shopRows({ items: [{ code: '7.01', size: 0 }, { code: '7.01', size: 0 }] });
+    expect(two.length).toBe(one.length);
+    const a = one.find((x) => x.qty), b = two.find((x) => x.key === a.key);
+    expect(b.qty).toBeCloseTo(a.qty * 2);
+  });
+});

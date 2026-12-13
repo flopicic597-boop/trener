@@ -12,17 +12,19 @@ export function nutSvg(big = false, size = 28) {
     ${husk}</svg>`;
 }
 
-/** Вјеверица; items: ствари које је „зарадила“ ('scarf', 'hat', 'glasses', 'house', 'crown') */
-export function squirrelSvg(cls = 'vj-squirrel', items = []) {
-  const has = (k) => items.includes(k);
+/** Вјеверица; items: ствари које је „зарадила“ ('scarf', 'hat', 'glasses', 'house', 'crown');
+ *  opts.mood: 'happy' (маше) | 'sleepy' (спава); opts.season: ['santa','sun','bday','mart8','love'] */
+export function squirrelSvg(cls = 'vj-squirrel', items = [], opts = {}) {
+  const has = (k) => items.includes(k), sea = (k) => (opts.season || []).includes(k), mood = opts.mood || '';
   const house = has('house') ? `<g class="sq-house">
       <rect x="16" y="44" width="13" height="156" rx="4" fill="#9a6a45"/><path d="M29 70q14-4 22-14" stroke="#9a6a45" stroke-width="6" stroke-linecap="round" fill="none"/>
       <ellipse cx="18" cy="22" rx="30" ry="22" fill="#9fcf7a" opacity=".9"/><ellipse cx="44" cy="30" rx="18" ry="14" fill="#86bf62" opacity=".9"/>
       <path d="M2 46h42v-16l-21-16-21 16z" fill="#e7b77a"/><path d="M-1 32l24-20 24 20" stroke="#c0563f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       <rect x="17" y="33" width="10" height="13" rx="5" fill="#7a4b2c"/></g>` : '';
-  const hat = has('hat') && !has('crown') ? `<path d="M52 66q1-28 28-30 27 2 29 28-28-9-57 2z" fill="#8b6fe0"/><path d="M51 66q29-10 58-2v8q-29-8-58 2z" fill="#b8a2f5"/><circle cx="80" cy="33" r="7" fill="#fff"/>` : '';
-  const crown = has('crown') ? `<path d="M60 54l3-20 9 10 8-16 8 16 9-10 3 20z" fill="#f5c542" stroke="#d99a1e" stroke-width="2" stroke-linejoin="round"/><circle cx="80" cy="47" r="3" fill="#e8457f"/><circle cx="67" cy="49" r="2" fill="#5bc0eb"/><circle cx="93" cy="49" r="2" fill="#5bc0eb"/>` : '';
-  const glasses = has('glasses') ? `<circle cx="72" cy="74" r="9.5" fill="rgba(255,255,255,.28)" stroke="#5a2a4a" stroke-width="2.6"/><path d="M81.5 72l14-4" stroke="#5a2a4a" stroke-width="2.6" stroke-linecap="round"/><path d="M62.5 73q-5 0-8 3" stroke="#5a2a4a" stroke-width="2.6" stroke-linecap="round" fill="none"/>` : '';
+  const santa = sea('santa') ? `<g class="sq-santa"><path d="M51 64q4-30 32-31 14 1 22 12l14 20q-6 4-10 2l-6-10q2 10 5 13-28-9-57-6z" fill="#d8323f"/><path d="M50 63q30-11 60-1l-1 10q-29-9-58 1z" fill="#fff"/><circle cx="116" cy="68" r="6" fill="#ffd34d" stroke="#d9a521" stroke-width="1.5"/><path d="M113 69h6" stroke="#a77b12" stroke-width="1.4"/></g>` : '';
+  const hat = !santa && has('hat') && !has('crown') ? `<path d="M52 66q1-28 28-30 27 2 29 28-28-9-57 2z" fill="#8b6fe0"/><path d="M51 66q29-10 58-2v8q-29-8-58 2z" fill="#b8a2f5"/><circle cx="80" cy="33" r="7" fill="#fff"/>` : '';
+  const crown = !santa && has('crown') ? `<path d="M60 54l3-20 9 10 8-16 8 16 9-10 3 20z" fill="#f5c542" stroke="#d99a1e" stroke-width="2" stroke-linejoin="round"/><circle cx="80" cy="47" r="3" fill="#e8457f"/><circle cx="67" cy="49" r="2" fill="#5bc0eb"/><circle cx="93" cy="49" r="2" fill="#5bc0eb"/>` : '';
+  const glasses = sea('sun') ? `<g class="sq-sun"><path d="M61 70h22l-2 9q-2 5-9 5-8 0-10-6z" fill="#2b1b2e"/><path d="M66 72l5 0" stroke="#7b6a85" stroke-width="2" stroke-linecap="round"/><path d="M83 72l13-4" stroke="#2b1b2e" stroke-width="3" stroke-linecap="round"/><path d="M61 72q-5 0-8 3" stroke="#2b1b2e" stroke-width="3" stroke-linecap="round" fill="none"/></g>` : has('glasses') ? `<circle cx="72" cy="74" r="9.5" fill="rgba(255,255,255,.28)" stroke="#5a2a4a" stroke-width="2.6"/><path d="M81.5 72l14-4" stroke="#5a2a4a" stroke-width="2.6" stroke-linecap="round"/><path d="M62.5 73q-5 0-8 3" stroke="#5a2a4a" stroke-width="2.6" stroke-linecap="round" fill="none"/>` : '';
   const scarf = has('scarf') ? `<path d="M56 103q26 13 50-1l3 10q-29 15-56 1z" fill="#e8457f"/><path d="M93 109l5 26 10-2-4-26z" fill="#d23a70"/><path d="M95 120l10-2M96 127l10-2" stroke="#ffd1e1" stroke-width="2"/>` : '';
   return `<svg class="${cls}" viewBox="0 0 200 200" aria-hidden="true">${house}
     <path d="M118 176c40 2 70-22 70-58 0-26-16-38-30-46 10-8 14-22 6-36-8-15-30-18-42-6-14 13-8 33 6 38 12 4 22 16 20 34-2 24-22 40-44 46z" fill="#c9773d"/>
@@ -33,16 +35,21 @@ export function squirrelSvg(cls = 'vj-squirrel', items = []) {
     <circle cx="80" cy="80" r="29" fill="#d98a4a"/>
     <path d="M74 58l2-28c6 6 12 14 13 24z" fill="#c9773d"/><path d="M77 52l1-14c3 3 6 7 6 12z" fill="#f3b8c9"/>
     <path d="M76 30c-2-5 0-9 3-11" stroke="#c9773d" stroke-width="3" stroke-linecap="round" fill="none"/>
-    ${hat}${crown}
+    ${hat}${crown}${santa}
     <ellipse cx="60" cy="90" rx="14" ry="11" fill="#f7dcc0"/>
     <circle cx="48" cy="86" r="4" fill="#4a2a18"/>
-    <circle cx="73" cy="74" r="5" fill="#2e1a10"/><circle cx="74.6" cy="72.4" r="1.7" fill="#fff"/>
+    ${mood === 'happy' ? '<path d="M67 76q6-8 12 0" stroke="#2e1a10" stroke-width="3.2" stroke-linecap="round" fill="none"/>' : mood === 'sleepy' ? '<path d="M67 74q6 5 12 0" stroke="#2e1a10" stroke-width="3.2" stroke-linecap="round" fill="none"/>' : '<circle cx="73" cy="74" r="5" fill="#2e1a10"/><circle cx="74.6" cy="72.4" r="1.7" fill="#fff"/>'}
     ${glasses}
     <circle cx="82" cy="94" r="6" fill="#f59ab8" opacity=".55"/>
     <path d="M55 98c3 3 7 3 10 0" stroke="#4a2a18" stroke-width="2" stroke-linecap="round" fill="none"/>
     ${scarf}
     <g transform="translate(46 104) scale(.9)">${nutSvg(false, 40).replace(/<svg[^>]*>|<\/svg>/g, '')}</g>
-    <ellipse cx="60" cy="122" rx="9" ry="7" fill="#c9773d"/><ellipse cx="78" cy="124" rx="9" ry="7" fill="#c9773d"/>
+    ${mood === 'happy' ? '<g class="sq-wave"><path d="M66 116q-16-8-24-26" stroke="#c9773d" stroke-width="12" stroke-linecap="round" fill="none"/><ellipse cx="41" cy="88" rx="8" ry="9" fill="#c9773d"/></g>' : '<ellipse cx="60" cy="122" rx="9" ry="7" fill="#c9773d"/>'}<ellipse cx="78" cy="124" rx="9" ry="7" fill="#c9773d"/>
+    ${mood === 'happy' ? '<path class="sq-heart" d="M36 50c-4-6-14-3-11 5 2 5 11 10 11 10s9-5 11-10c3-8-7-11-11-5z" fill="#ff5c93"/>' : ''}
+    ${mood === 'sleepy' ? '<g class="sq-zzz" fill="#8c5d71" font-family="Exo 2, sans-serif" font-weight="800"><text x="104" y="44" font-size="18">z</text><text x="118" y="28" font-size="24">Z</text></g>' : ''}
+    ${sea('mart8') ? '<g class="sq-flower"><path d="M36 128q2-30 4-46" stroke="#4f9a3a" stroke-width="3" fill="none"/><path d="M38 104q-10-4-12-12 9 1 12 8" fill="#5fb04a"/><path d="M32 82q8-14 16 0-2 10-8 10t-8-10z" fill="#e8457f"/><path d="M40 70v14" stroke="#ff8fb6" stroke-width="4"/></g>' : ''}
+    ${sea('love') ? '<g class="sq-balloon"><path d="M150 18c-7-11-25-6-20 8 3 9 20 18 20 18s17-9 20-18c5-14-13-19-20-8z" fill="#ff4f86"/><path d="M150 44q-6 30-30 52" stroke="#c98aa3" stroke-width="1.6" fill="none"/></g>' : ''}
+    ${sea('bday') ? '<g class="sq-cake"><rect x="6" y="162" width="44" height="26" rx="5" fill="#ffd1e1"/><path d="M6 170q5 6 11 0t11 0 11 0 11 0" stroke="#fff" stroke-width="4" fill="none"/><rect x="4" y="186" width="48" height="5" rx="2" fill="#e8457f"/><rect x="26" y="146" width="4" height="16" rx="2" fill="#8b6fe0"/><path d="M28 136q5 6 0 10-5-4 0-10z" fill="#ffb02e"/></g>' : ''}
     <ellipse cx="78" cy="181" rx="16" ry="7" fill="#c9773d"/><ellipse cx="114" cy="181" rx="16" ry="7" fill="#c9773d"/>
   </svg>`;
 }

@@ -16,6 +16,7 @@ import { createClientShare, shareBackend, normCode, isCheckinId } from '../sync/
 import { howTo } from '../domain/howto.js';
 import { countNuts, nutTotals, nutPoints, squirrelLevel, goalProgress, SQ_ITEMS, BIG_NUT } from '../domain/nuts.js';
 import { createTimer, collectNuts, nutSvg, squirrelSvg, unlockAudio } from './extras.js';
+import { setText, prevSets, isRecord, recordList, squirrelMood, seasonOf } from './progress.js';
 
 const ENV_URL = import.meta.env?.VITE_SUPABASE_URL || '';
 const ENV_KEY = import.meta.env?.VITE_SUPABASE_KEY || '';
@@ -39,15 +40,17 @@ const timer = createTimer();
 /* „Вјеверица“ (тренер укључује у профилу клијента): роза тема и љешници */
 let fun = false;
 let decoKey = '';
+let sqOpts = {}, sqItems = [];
 function applyTheme(on, items = []) {
   on = !!on;
-  const k = on + items.join();
+  sqItems = items;
+  const k = on + items.join() + JSON.stringify(sqOpts);
   if (document.body.dataset.themed && decoKey === k) return;
   fun = on; decoKey = k; document.body.dataset.themed = '1';
   document.body.classList.toggle('vj-pink', on);
   let deco = document.getElementById('vj-deco');
   if (on && !deco) { deco = document.createElement('div'); deco.id = 'vj-deco'; deco.className = 'vj-deco'; document.body.prepend(deco); }
-  if (on) deco.innerHTML = squirrelSvg('vj-deco-sq', items);
+  if (on) deco.innerHTML = squirrelSvg('vj-deco-sq', items, sqOpts);
   if (!on && deco) deco.remove();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#fbd3e2' : '#060a13');
 }
@@ -172,6 +175,8 @@ async function loadAll() {
   const sessions = allS.filter((s) => !isCheckinId(s.id));
   // бодови: локално (и још непослато) или тренеров збир свих тренинга (и старијих од 120 дана)
   const points = Math.max(nutPoints(nutTotals(sessions)), Number(client?.vjPts) || 0), level = squirrelLevel(points);
+  const qs = new URLSearchParams(location.search), t = today();
+  sqOpts = { mood: (DEMO && qs.get('raspolozenje')) || squirrelMood(sessions, t), season: DEMO && qs.get('sezona') ? qs.get('sezona').split(',') : seasonOf(t, client?.birthDate) };
   applyTheme(client?.vjFun, level.have);
   hasFood = !!client?.vjFood;
   return { client, ex: new Map(by('exercises').map((e) => [e.id, e])), sessions, checkins: allS.filter((s) => isCheckinId(s.id)), weights: by('weights'), recipes: by('recipes'), ses: by('sessionExercises'), sets: by('sets'), points, level };
@@ -219,7 +224,7 @@ function statsCard(D, seen) {
 /* ---------------- вјеверица: остава, ствари, награда ---------------- */
 function stashCard(D, nt) {
   const L = D.level, g = goalProgress(D.client?.vjGoal, D.points);
-  return `<a class="vj-card vj-stash" href="#/profil">${squirrelSvg('vj-sq-mini', L.have)}<div class="grow"><div class="vj-kicker">Моја остава</div>
+  return `<a class="vj-card vj-stash" href="#/profil">${squirrelSvg('vj-sq-mini', L.have, sqOpts)}<div class="grow"><div class="vj-kicker">Моја остава</div>
       <div class="vj-stash-n"><span>${nutSvg(false, 26)}<b>${nt.s}</b></span><span>${nutSvg(true, 30)}<b>${nt.b}</b></span><span class="vj-pts">${D.points} бод.</span></div>
       <span class="vj-muted vj-small">${L.next ? `Још ${L.left} до: <b>${L.next.name}</b> 🎁` : 'Вјеверица има све! 👑'}</span>
       ${g ? `<div class="vj-goal-mini ${g.won ? 'won' : ''}"><span>${g.won ? '🎉 Освојила си: ' : '🎁 '}<b>${esc(g.text)}</b></span><div class="vj-bar"><i style="width:${g.pct}%"></i></div></div>` : ''}</div></a>`;
@@ -247,7 +252,7 @@ async function tabHtml(k) {
   if (k === 'h') return homeView();
   if (k === 'p') return profileView();
   if (k === 'm') { st.mus = st.mus || (await import('./music.js')); return st.mus.musicView(); }
-  if (k === 'f') { const D = await loadAll(); const F = await import('./food.js'); F.loadRecipes(D.recipes); return F.foodView({ sub: 'r', code: null, size: 0, calc: null, items: [] }); }
+  if (k === 'f') { const D = await loadAll(); const F = await import('./food.js'); F.loadRecipes(D.recipes); return F.foodView({ sub: 'r', code: null, size: 0, calc: null, items: [], favs: (await meta.get('favs')) || [], shop: await meta.get('shop') }); }
   return '';
 }
 function warmPeeks() {
@@ -334,17 +339,20 @@ async function renderFood(h) {
   const D = await loadAll();
   const F = await import('./food.js');
   F.loadRecipes(D.recipes);
-  const mm = h.match(/^#\/hrana\/r\/(.+)$/), sub = mm ? 'd' : h === '#/hrana/kalk' ? 'k' : 'r';
+  const mm = h.match(/^#\/hrana\/r\/(.+)$/), sub = mm ? 'd' : h === '#/hrana/kalk' ? 'k' : h === '#/hrana/kup' ? 's' : 'r';
   const code = mm ? decodeURIComponent(mm[1]) : null;
   if (code !== foodSt.code) { foodSt.code = code; foodSt.size = 0; }
   const ws = weightSeries(D), dayKey = 'eat-' + today();
   const calc = F.calcInput(await meta.get('calc'), D.client, ws[ws.length - 1]?.kg ?? null);
   const items = (await meta.get(dayKey)) || [];
+  const favs = (await meta.get('favs')) || [], shop = (await meta.get('shop')) || { items: [], got: [] };
   const keep = st.view === h ? scrollY : 0;
-  app.innerHTML = F.foodView({ sub, code, size: foodSt.size, calc, items });
+  app.innerHTML = F.foodView({ sub, code, size: foodSt.size, calc, items, favs, shop });
   scrollTo(0, keep); st.view = h;
   F.bindFood(app, {
-    sub, code, toast,
+    sub, code, toast, favs, shop,
+    setFavs: (v) => meta.set('favs', v.slice(-300)),
+    setShop: (v) => meta.set('shop', { items: v.items.slice(-40), got: v.got }),
     rerender: () => renderFood(h),
     setSize: (s) => { foodSt.size = s; renderFood(h); },
     saveCalc: (c) => meta.set('calc', c),
@@ -368,6 +376,21 @@ function sparkline(pts) {
 }
 const fmtShort = (d) => { const [y, m, dd] = d.split('-'); return `${Number(dd)}.${Number(m)}.${y.slice(2)}.`; };
 
+function recordsCard(D, t) {
+  const list = recordList(D, t).filter((r) => r.text);
+  if (!list.length) return '';
+  const fresh = list.filter((r) => r.fresh).length;
+  return `<section class="vj-card vj-records"><h2>🏆 Моји рекорди</h2>
+    <p class="vj-muted vj-small">Најбоље што си урадила на свакој вјежби (посљедњих 120 дана).${fresh ? ` Ове седмице: <b>⭐ ${fresh}</b>` : ''}</p>
+    <ul class="vj-rec">${list.map((r) => `<li class="${r.fresh ? 'fresh' : ''}"><span>${r.fresh ? '⭐' : '🏅'}</span><div><b>${esc(r.name)}</b><small>${esc(fmtShort(r.date))}</small></div><em>${esc(r.text)}</em></li>`).join('')}</ul></section>`;
+}
+function sqCaption(c) {
+  const n = esc(c.firstName || '');
+  const m = sqOpts.mood === 'happy' ? `Данас си тренирала — вјеверица ти маше! 💕` : sqOpts.mood === 'sleepy' ? `Вјеверица је заспала… пробуди је тренингом 💤` : '';
+  const sz = { santa: '🎅 Празнична капа до 7. јануара', sun: '😎 Љетне наочаре', bday: `🎂 Срећан рођендан${n ? ', ' + n : ''}!`, mart8: '🌷 Срећан 8. март!', love: '💖 Срећан Дан заљубљених!' };
+  const ss = (sqOpts.season || []).map((k) => sz[k]).filter(Boolean);
+  return m || ss.length ? `<p class="vj-sqcap">${[m, ...ss].filter(Boolean).join('<br>')}</p>` : '';
+}
 async function profileView() {
   const D = await loadAll(), t = today(), c = D.client || {};
   const ws = weightSeries(D), last = ws[ws.length - 1] || null, prev = ws[ws.length - 2] || null;
@@ -381,7 +404,7 @@ async function profileView() {
   const nt = nutTotals(D.sessions);
   return `<div class="vj-wrap vj-profile">
     <a href="#/" class="vj-back">‹ Тренинзи</a>
-    <header class="vj-prof-head">${fun ? squirrelSvg('vj-prof-sq', L.have) : `<span class="vj-prof-ini">${esc((c.firstName || '?').slice(0, 1))}</span>`}
+    <header class="vj-prof-head">${fun ? squirrelSvg('vj-prof-sq', L.have, sqOpts) : `<span class="vj-prof-ini">${esc((c.firstName || '?').slice(0, 1))}</span>`}
       <div><div class="vj-kicker">Мој профил</div><h1>${esc(c.firstName || 'Профил')}</h1>${fun ? `<span class="vj-muted">${D.points} бодова · ${L.have.length}/${SQ_ITEMS.length} ствари</span>` : ''}</div></header>
 
     <section class="vj-card vj-weight"><h2>Тјелесна тежина</h2>
@@ -398,8 +421,11 @@ async function profileView() {
       <div class="vj-stat"><b>${month}</b><span>овај мјесец</span></div>
       ${avgMood ? `<div class="vj-stat wide"><span>Расположење (30 дана): <b>${MOODS[avgMood - 1][1]} ${MOODS[avgMood - 1][2]}</b></span></div>` : ''}</section>
 
+    ${recordsCard(D, t)}
+
     ${fun ? `<section class="vj-card vj-sqcard"><h2>Моја вјеверица</h2>
-      <div class="vj-sq-big">${squirrelSvg('vj-sq-lg', L.have)}</div>
+      <div class="vj-sq-big">${squirrelSvg('vj-sq-lg', L.have, sqOpts)}</div>
+      ${sqCaption(c)}
       <div class="vj-stash-n center"><span>${nutSvg(false, 26)}<b>${nt.s}</b></span><span>${nutSvg(true, 30)}<b>${nt.b}</b></span><span class="vj-pts">= ${D.points} бодова</span></div>
       <p class="vj-muted vj-small center">Мали љешник = 1 бод, велики = ${BIG_NUT} бодова.</p>
       ${L.next ? `<div class="vj-next"><span>Сљедеће: <b>${L.next.name}</b> — још ${L.left} бод.</span><div class="vj-bar"><i style="width:${Math.round((1 - L.left / (L.next.at - (SQ_ITEMS[SQ_ITEMS.indexOf(L.next) - 1]?.at || 0))) * 100)}%"></i></div></div>` : '<p class="center"><b>Вјеверица има све! 👑</b></p>'}
@@ -525,7 +551,7 @@ async function homeView() {
   const nt = fun ? nutTotals(D.sessions) : null;
   const seen = await seenIds(D);
   return `<div class="vj-wrap">
-    <header class="vj-head"><div><div class="vj-kicker">Мој тренинг</div><h1>${D.client ? 'Здраво, ' + esc(D.client.firstName) : 'Тренинзи'}</h1></div><a class="vj-avatar" href="#/profil" aria-label="Мој профил">${fun ? squirrelSvg('vj-av-sq', D.level.have) : esc((D.client?.firstName || '?').slice(0, 1))}</a></header>
+    <header class="vj-head"><div><div class="vj-kicker">Мој тренинг</div><h1>${D.client ? 'Здраво, ' + esc(D.client.firstName) : 'Тренинзи'}</h1></div><a class="vj-avatar" href="#/profil" aria-label="Мој профил">${fun ? squirrelSvg('vj-av-sq', D.level.have, sqOpts) : esc((D.client?.firstName || '?').slice(0, 1))}</a></header>
     ${r ? `<a class="vj-card vj-remind ${r.cls}" href="${r.href}"><span class="vj-r-ico" aria-hidden="true">${r.icon}</span><div><b>${esc(r.title)}</b>${r.sub ? `<span>${esc(r.sub)}</span>` : ''}</div></a>` : ''}
     ${statsCard(D, seen)}
     ${qHome(D)}
@@ -585,6 +611,11 @@ function exSummary(p) {
   const kg = same('planWeightKg') ? (x.planWeightKg ? fmtNum(x.planWeightKg) + ' kg' : '') : 'до ' + fmtNum(Math.max(...kgs)) + ' kg';
   return `${n} × ${reps}${kg ? ' · ' + kg : ''}`;
 }
+function prevLine(p, i) {
+  if (!p.prev) return '';
+  const t = setText(p.ex, p.prev.sets[Math.min(i, p.prev.sets.length - 1)]);
+  return t ? `<div class="vj-prev">↺ прошли пут <span>(${esc(fmtShort(p.prev.date))})</span>: <b>${esc(t)}</b></div>` : '';
+}
 const checkTxt = (on, i) => (on ? (fun ? nutSvg(false, 30) : '✓') : String(i + 1));
 function setRow(p, x, i, locked, rest = 0) {
   const ex = p.ex, cardio = ex.category === 'Кардио';
@@ -596,6 +627,7 @@ function setRow(p, x, i, locked, rest = 0) {
   return `<div class="vj-set ${x.done ? 'on' : ''}" data-row="${x.id}" data-i="${i}" data-rest="${rest}">
     <button type="button" class="vj-check" data-done="${x.id}" aria-pressed="${!!x.done}" aria-label="Серија ${i + 1} урађена" ${locked ? 'disabled' : ''}>${checkTxt(x.done, i)}</button>
     <div class="vj-set-body"><div class="vj-plan">Серија ${i + 1}${planText(ex, x, cardio) ? ` · план <b>${esc(planText(ex, x, cardio))}</b>` : ''}${x.tempo ? ` · темпо ${esc(x.tempo)}` : ''}${x.restSec ? ` · пауза ${mmss(x.restSec)}` : ''}</div>
+      ${prevLine(p, i)}
       <div class="vj-fields">${fields}</div>
       ${timed ? `<button type="button" class="vj-sw" data-sw="${x.id}" data-plan="${x.planDurationSec || ''}" data-name="${esc(ex.name)} · серија ${i + 1}"><span class="sw-ico">⏱</span>Штоперица${x.planDurationSec ? '<span class="sw-goal">циљ ' + mmss(x.planDurationSec) + '</span>' : ''}</button>` : ''}</div></div>`;
 }
@@ -605,6 +637,7 @@ async function sessionView(id) {
   const s = D.sessions.find((x) => x.id === id);
   if (!s) return `<div class="vj-wrap"><a href="#/" class="vj-back">‹ Назад</a><p class="vj-card">Тренинг није пронађен (можда га је тренер обрисао).</p></div>`;
   const parts = sessionParts(D, id), done = s.status === 'done';
+  for (const p of parts) p.prev = prevSets(D, id, p.exerciseId);
   // отворена је само вјежба на којој је (прва неурађена); остале су у једном реду
   if (st.openSid !== id) { st.openSid = id; st.openEx = new Set(); const first = parts.find((p) => p.sets.some((x) => !x.done)); if (first) st.openEx.add(first.id); }
   const all = parts.flatMap((p) => p.sets.map((x) => ({ p, x })));
@@ -636,6 +669,36 @@ async function sessionView(id) {
     <div class="vj-bottom">${done ? '<button class="vj-btn ghost" id="undo">Поништи потврду</button>' : '<button class="vj-btn primary big" id="confirm">Потврди тренинг</button>'}</div>
     <div id="vj-sync" class="vj-sync"></div>
   </div>`;
+}
+
+/* ---------------- лични рекорд: честитка (једном по вјежби на тренингу) ---------------- */
+const prShown = new Set();
+async function checkPR(sid, ids) {
+  try {
+    const D = await loadAll();
+    const seMap = new Map(D.ses.map((e) => [e.id, e]));
+    for (const id of ids) {
+      const x = D.sets.find((y) => y.id === id); if (!x?.done) continue;
+      const se = seMap.get(x.sessionExerciseId); if (!se) continue;
+      const key = sid + '|' + se.exerciseId;
+      if (prShown.has(key) || !isRecord(D, se.exerciseId, x, sid)) continue;
+      prShown.add(key);
+      const ex = D.ex.get(se.exerciseId);
+      showPR(ex?.name || 'Вјежба', setText(ex, x));
+      return;
+    }
+  } catch { /* без честитке */ }
+}
+function showPR(name, text) {
+  document.querySelector('.vj-pr')?.remove();
+  const el = document.createElement('div');
+  el.className = 'vj-pr'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="vj-pr-card">${fun ? squirrelSvg('vj-pr-sq', sqItems, { ...sqOpts, mood: 'happy' }) : '<span class="vj-pr-ico">🏆</span>'}
+    <div><div class="vj-pr-t">⭐ Нови лични рекорд!</div><b>${esc(name)}</b><span>${esc(text)}</span></div></div>`;
+  document.body.append(el);
+  try { navigator.vibrate?.([60, 40, 60, 40, 160]); } catch { /* */ }
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+  el.onclick = close; setTimeout(close, 4200);
 }
 
 /* ---------------- приказ и догађаји ---------------- */
@@ -754,7 +817,7 @@ function bindSession(sid) {
       const ch = withPlan(await setRec(id), { durationSec: sec, done: 1 });
       await edit('sets', id, ch);
       const inp = root.querySelector(`input[data-set="${id}"][data-f="durationSec"]`); if (inp) inp.value = mmss(sec);
-      markRow(id, true); showVals(id, ch);
+      markRow(id, true); showVals(id, ch); checkPR(sid, [id]);
     } });
   }));
   root.querySelector('#freesw').onclick = () => timer.watch({});
@@ -775,6 +838,7 @@ function bindSession(sid) {
       const ch = withPlan(await setRec(r.dataset.row), { done: 1 });
       await edit('sets', r.dataset.row, ch); markRow(r.dataset.row, true, true); showVals(r.dataset.row, ch);
     }
+    checkPR(sid, rows.map((r) => r.dataset.row));
     // екран остаје на мјесту: ништа се не скупља и не помјера док она сама не додирне
   }));
   root.addEventListener('pointerdown', unlockAudio, { once: true });
@@ -792,7 +856,7 @@ function bindSession(sid) {
       const id = inp.dataset.set, f = inp.dataset.f, v = parseField(f, inp.value);
       if (Number.isNaN(v) || (v !== null && v < 0)) { toast('Неисправан број.', true); inp.focus(); return; }
       const ch = withPlan(await setRec(id), { [f]: v, done: 1 });
-      await edit('sets', id, ch); markRow(id, true); showVals(id, ch);
+      await edit('sets', id, ch); markRow(id, true); showVals(id, ch); checkPR(sid, [id]);
     };
   });
   root.querySelectorAll('[data-pm]').forEach((b) => (b.onclick = async () => {
@@ -803,14 +867,14 @@ function bindSession(sid) {
     const ch = withPlan(x, { [f]: v, done: 1 });
     await edit('sets', id, ch);
     root.querySelector(`input[data-set="${id}"][data-f="${f}"]`).value = f === 'durationSec' ? mmss(v) : fmtNum(v);
-    markRow(id, true); showVals(id, ch);
+    markRow(id, true); showVals(id, ch); checkPR(sid, [id]);
   }));
   root.querySelectorAll('[data-done]').forEach((b) => (b.onclick = async () => {
     const id = b.dataset.done, x = await setRec(id), on = !x.done;
     // означено као урађено без уписа → по плану
     const ch = on ? withPlan(x, { done: 1 }) : { done: 0 };
     await edit('sets', id, ch); markRow(id, on);
-    if (on) showVals(id, ch);
+    if (on) { showVals(id, ch); checkPR(sid, [id]); }
   }));
   const note = root.querySelector('#cnote');
   note.onchange = () => edit('sessions', sid, { clientNote: note.value.trim() });

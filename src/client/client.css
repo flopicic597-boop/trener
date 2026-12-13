@@ -368,3 +368,67 @@ body.vj-tabbed .vj-toast{bottom:calc(env(safe-area-inset-bottom) + 84px)}
 #vj-peek{position:fixed;top:0;left:0;width:100%;height:100%;overflow:hidden;z-index:5;pointer-events:none;background:var(--bg,#fff);box-shadow:0 0 24px rgba(0,0,0,.08)}
 body.vj-pink #vj-peek{background:linear-gradient(180deg,#fff4f8,#ffe9f1)}
 #vj{will-change:auto}
+
+/* ---------------- прошли пут, рекорди ---------------- */
+.vj-prev{font-size:13px;color:var(--muted);margin:2px 0 6px}
+.vj-prev span{font-size:12px;opacity:.8}
+.vj-prev b{color:var(--fg)}
+.vj-pr{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);z-index:40;display:flex;justify-content:center;padding:0 14px;animation:vjPrIn .45s cubic-bezier(.2,1.4,.4,1)}
+.vj-pr.out{opacity:0;transform:translateY(-20px);transition:.3s}
+.vj-pr-card{display:flex;align-items:center;gap:12px;max-width:420px;width:100%;padding:12px 16px;border-radius:22px;background:linear-gradient(120deg,#fff7d6,#ffe3ee);border:2px solid #f5c542;box-shadow:0 12px 32px rgba(180,90,40,.25);color:#3d1f2d}
+.vj-pr-card>div{display:flex;flex-direction:column;min-width:0}
+.vj-pr-t{font:800 14px var(--f-display);color:#c2410c;text-transform:uppercase;letter-spacing:.02em}
+.vj-pr-card b{font:700 18px var(--f-display);line-height:1.2}
+.vj-pr-card span{font-size:15px}
+.vj-pr-sq{width:72px;height:72px;flex:0 0 auto}
+.vj-pr-ico{font-size:44px}
+@keyframes vjPrIn{from{opacity:0;transform:translateY(-30px) scale(.9)}to{opacity:1;transform:none}}
+.vj-rec{list-style:none;padding:0;margin:6px 0 0}
+.vj-rec li{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.vj-rec li:first-child{border-top:0}
+.vj-rec li>span{font-size:20px}
+.vj-rec li div{flex:1;min-width:0;display:flex;flex-direction:column}
+.vj-rec li small{color:var(--muted);font-size:12px}
+.vj-rec em{font-style:normal;font-weight:700;white-space:nowrap;color:var(--accent)}
+.vj-rec li.fresh{background:linear-gradient(90deg,#fff7d6,transparent);border-radius:12px;padding-left:6px}
+.vj-sqcap{text-align:center;font-weight:600;margin:-4px 0 10px;color:var(--accent-2)}
+
+/* ---------------- вјеверица: покрети ---------------- */
+.sq-wave{transform-origin:66px 116px;animation:sqWave 1.4s ease-in-out infinite}
+@keyframes sqWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}50%{transform:rotate(6deg)}75%{transform:rotate(-10deg)}}
+.sq-heart{transform-origin:36px 58px;animation:sqBeat 1.2s ease-in-out infinite}
+@keyframes sqBeat{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+.sq-zzz text{animation:sqZ 2.6s ease-in-out infinite}
+.sq-zzz text:nth-child(2){animation-delay:.9s}
+@keyframes sqZ{0%{opacity:0;transform:translate(0,6px)}40%{opacity:1}100%{opacity:0;transform:translate(6px,-10px)}}
+.sq-balloon{transform-origin:150px 44px;animation:sqBob 3s ease-in-out infinite}
+@keyframes sqBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-5px) rotate(3deg)}}
+.sq-cake path:last-child{transform-origin:28px 146px;animation:sqBeat .8s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.sq-wave,.sq-heart,.sq-zzz text,.sq-balloon,.sq-cake path{animation:none}}
+
+/* ---------------- омиљени и куповина ---------------- */
+.vj-rwrap{position:relative}
+.vj-rwrap .vj-rcard{padding-right:56px}
+.vj-fav{position:absolute;top:8px;right:8px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;background:transparent;font-size:22px;line-height:1}
+.vj-fav.on{animation:vjpop .4s ease}
+.vj-rhead{display:flex;align-items:flex-start;gap:8px}
+.vj-rhead .vj-rname{flex:1}
+.vj-rhead .vj-fav{position:static;margin-top:8px;flex:0 0 auto}
+.vj-seg .vj-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font:700 12px/1 system-ui;font-style:normal;vertical-align:1px}
+.vj-seg .on .vj-badge{background:#fff;color:var(--accent)}
+.vj-recipe .vj-btn.ghost.big{width:100%;margin:0 0 12px;display:flex;justify-content:center;text-decoration:none}
+.vj-shoprec,.vj-shoplist{list-style:none;padding:0;margin:4px 0 0}
+.vj-shoprec li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line)}
+.vj-shoprec li:first-child{border-top:0}
+.vj-shoprec a{flex:1;display:flex;flex-direction:column;padding:9px 0;color:inherit;text-decoration:none;font-weight:600}
+.vj-shoprec small{color:var(--muted);font-weight:400;font-size:12px}
+.vj-shoplist li{border-top:1px solid var(--line)}
+.vj-shoplist li:first-child{border-top:0}
+.vj-shoplist button{width:100%;display:flex;align-items:center;gap:12px;padding:10px 0;min-height:52px;border:0;background:transparent;color:inherit;text-align:left;font-size:16px}
+.vj-box{flex:0 0 28px;height:28px;border-radius:8px;border:2px solid var(--line-2);display:grid;place-items:center;font-weight:800;color:#fff}
+.vj-sname{flex:1;display:flex;flex-direction:column}
+.vj-sname small{font-size:12px;color:var(--muted)}
+.vj-shoplist b{white-space:nowrap}
+.vj-shoplist li.got .vj-box{background:#34a46a;border-color:#34a46a}
+.vj-shoplist li.got .vj-sname,.vj-shoplist li.got b{text-decoration:line-through;opacity:.5}
+.vj-shopbtns{display:flex;flex-direction:column;gap:8px;margin-top:12px}

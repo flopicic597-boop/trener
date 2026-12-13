@@ -173,7 +173,8 @@ async function loadAll() {
   // бодови: локално (и још непослато) или тренеров збир свих тренинга (и старијих од 120 дана)
   const points = Math.max(nutPoints(nutTotals(sessions)), Number(client?.vjPts) || 0), level = squirrelLevel(points);
   applyTheme(client?.vjFun, level.have);
-  return { client, ex: new Map(by('exercises').map((e) => [e.id, e])), sessions, checkins: allS.filter((s) => isCheckinId(s.id)), weights: by('weights'), ses: by('sessionExercises'), sets: by('sets'), points, level };
+  hasFood = !!client?.vjFood;
+  return { client, ex: new Map(by('exercises').map((e) => [e.id, e])), sessions, checkins: allS.filter((s) => isCheckinId(s.id)), weights: by('weights'), recipes: by('recipes'), ses: by('sessionExercises'), sets: by('sets'), points, level };
 }
 function sessionParts(D, sid) {
   const exs = sortBy(D.ses.filter((e) => e.sessionId === sid), 'position');
@@ -222,6 +223,43 @@ function stashCard(D, nt) {
       <div class="vj-stash-n"><span>${nutSvg(false, 26)}<b>${nt.s}</b></span><span>${nutSvg(true, 30)}<b>${nt.b}</b></span><span class="vj-pts">${D.points} бод.</span></div>
       <span class="vj-muted vj-small">${L.next ? `Још ${L.left} до: <b>${L.next.name}</b> 🎁` : 'Вјеверица има све! 👑'}</span>
       ${g ? `<div class="vj-goal-mini ${g.won ? 'won' : ''}"><span>${g.won ? '🎉 Освојила си: ' : '🎁 '}<b>${esc(g.text)}</b></span><div class="vj-bar"><i style="width:${g.pct}%"></i></div></div>` : ''}</div></a>`;
+}
+
+/* ---------------- доња трака: Тренинзи · Исхрана · Профил (кад тренер укључи рецепте) ---------------- */
+let hasFood = false;
+function tabBar(active) {
+  let bar = document.getElementById('vj-tabs');
+  if (!hasFood || !active) { bar?.remove(); document.body.classList.remove('vj-tabbed'); return; }
+  if (!bar) { bar = document.createElement('nav'); bar.id = 'vj-tabs'; bar.className = 'vj-tabs'; bar.setAttribute('aria-label', 'Мени'); document.body.append(bar); }
+  document.body.classList.add('vj-tabbed');
+  bar.innerHTML = [['h', '#/', '🏋️', 'Тренинзи'], ['f', '#/hrana', '🥗', 'Исхрана'], ['p', '#/profil', fun ? '🐿️' : '👤', 'Профил']]
+    .map(([k, href, ico, l]) => `<a href="${href}" class="${k === active ? 'on' : ''}"><span>${ico}</span>${l}</a>`).join('');
+}
+
+/* ---------------- исхрана: рецепти и калкулатор калорија ---------------- */
+const foodSt = { size: 0, code: null };
+async function renderFood(h) {
+  const D = await loadAll();
+  const F = await import('./food.js');
+  F.loadRecipes(D.recipes);
+  const mm = h.match(/^#\/hrana\/r\/(.+)$/), sub = mm ? 'd' : h === '#/hrana/kalk' ? 'k' : 'r';
+  const code = mm ? decodeURIComponent(mm[1]) : null;
+  if (code !== foodSt.code) { foodSt.code = code; foodSt.size = 0; }
+  const ws = weightSeries(D), dayKey = 'eat-' + today();
+  const calc = F.calcInput(await meta.get('calc'), D.client, ws[ws.length - 1]?.kg ?? null);
+  const items = (await meta.get(dayKey)) || [];
+  const keep = st.view === h ? scrollY : 0;
+  app.innerHTML = F.foodView({ sub, code, size: foodSt.size, calc, items });
+  scrollTo(0, keep); st.view = h;
+  F.bindFood(app, {
+    sub, code, toast,
+    rerender: () => renderFood(h),
+    setSize: (s) => { foodSt.size = s; renderFood(h); },
+    saveCalc: (c) => meta.set('calc', c),
+    addEaten: async (x) => { const l = (await meta.get(dayKey)) || []; l.push(x); await meta.set(dayKey, l.slice(-60)); },
+    delEaten: async (i) => { const l = (await meta.get(dayKey)) || []; l.splice(i, 1); await meta.set(dayKey, l); },
+  });
+  tabBar(sub === 'd' ? '' : 'f');
 }
 
 /* ---------------- профил ---------------- */
@@ -513,12 +551,14 @@ async function render() {
   if (st.phase === 'login' || st.phase === 'relogin') { app.innerHTML = loginView(st.phase === 'relogin'); bindLogin(); return; }
   if (st.phase === 'code') { app.innerHTML = codeView(); bindCode(); return; }
   if (st.phase !== 'home') { app.innerHTML = '<div class="vj-wrap"><p class="vj-muted">Учитавам…</p></div>'; return; }
+  if (h.startsWith('#/hrana')) return renderFood(h);
   const m = h.match(/^#\/t\/(.+)$/), prof = h === '#/profil';
   const y = (m || prof) && st.view === h ? scrollY : 0;
   app.innerHTML = m ? await sessionView(decodeURIComponent(m[1])) : prof ? await profileView() : await homeView();
   if ((m || prof) && st.view === h) scrollTo(0, y); else scrollTo(0, 0);
   st.view = h;
   if (m) { if (app.querySelector('.vj-session')) bindSession(decodeURIComponent(m[1])); } else if (prof) bindProfile(); else bindHome();
+  tabBar(m ? '' : prof ? 'p' : 'h');
   paintSync();
 }
 
@@ -721,7 +761,7 @@ async function bootDemo() {
   const { encryptText } = await import('../sync/crypto.js');
   if (!(await store.all()).length) {
     const at = nowIso(), t = today();
-    const recs = [['clients', { id: 'c', firstName: 'Сања', vjFun: new URLSearchParams(location.search).get('proba') === 'vjeverica' ? 1 : 0, vjGoal: { text: 'Масажа 💆', n: 150, from: 0 }, vjDone: [{ text: 'Вечера у граду', n: 50, at: addDays(t, -20) }] }],
+    const recs = [['clients', { id: 'c', firstName: 'Сања', vjFun: new URLSearchParams(location.search).get('proba') === 'vjeverica' ? 1 : 0, vjFood: new URLSearchParams(location.search).get('proba') === 'vjeverica' ? 1 : 0, sex: 'f', birthDate: '1994-05-20', heightCm: 168, activity: 1.55, vjGoalDir: 'down', vjGoal: { text: 'Масажа 💆', n: 150, from: 0 }, vjDone: [{ text: 'Вечера у граду', n: 50, at: addDays(t, -20) }] }],
       ['weights', { id: 'w1', date: addDays(t, -30), kg: 64.1 }], ['weights', { id: 'w2', date: addDays(t, -16), kg: 63.2 }],
       ['exercises', { id: 'ex-e3', name: 'Потисак са равне клупе', category: 'Груди', type: 'load' }], ['exercises', { id: 'ex-e5', name: 'Веслање са шипком', category: 'Леђа', type: 'load' }],
       ['exercises', { id: 'ex-e12', name: 'Планк', category: 'Кор', type: 'time' }], ['exercises', { id: 'ex-e16', name: 'Трака за трчање', category: 'Кардио', type: 'time' }],

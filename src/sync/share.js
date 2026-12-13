@@ -7,6 +7,7 @@ import { nowIso } from '../lib/util.js';
 import { encryptText, decryptText } from './crypto.js';
 import { validateSet, validateSessionExtra } from '../domain/rules.js';
 import { cleanNuts, cleanExNotes, validateClientCheckin, nutTotals, nutPoints } from '../domain/nuts.js';
+import { goalDir } from '../domain/findings.js';
 
 /** Тежина из профила клијента: запис у везу као 'sessions' са id „chk-ГГГГ-ММ-ДД“ (сервер клијенту
  *  дозвољава само тренинге и серије, па тако не треба мијењати сервер); тренер је уписује у Мјерења. */
@@ -19,7 +20,7 @@ export const SHARE_DAYS_BACK = 120; // колико старих тренинг�
 
 /** Поља која се дијеле (тренерове напомене о тренингу, налази, уплате и сл. се НЕ дијеле) */
 const KEEP = {
-  clients: ['id', 'firstName', 'vjFun', 'vjGoal', 'vjDone', 'vjPts', 'createdAt', 'updatedAt', 'deleted'],
+  clients: ['id', 'firstName', 'vjFun', 'vjGoal', 'vjDone', 'vjPts', 'vjFood', 'sex', 'birthDate', 'heightCm', 'activity', 'vjGoalDir', 'createdAt', 'updatedAt', 'deleted'],
   exercises: ['id', 'name', 'category', 'type', 'videoUrl', 'createdAt', 'updatedAt', 'deleted'],
   sessions: ['id', 'clientId', 'date', 'time', 'programName', 'status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes', 'createdAt', 'updatedAt', 'deleted'],
   sessionExercises: ['id', 'sessionId', 'exerciseId', 'position', 'note', 'createdAt', 'updatedAt', 'deleted'],
@@ -27,6 +28,8 @@ const KEEP = {
     'reps', 'weightKg', 'durationSec', 'distanceKm', 'avgHr', 'zone', 'tempo', 'restSec', 'done', 'createdAt', 'updatedAt', 'deleted'],
   // тјелесна маса из тренерових мјерења (да клијент види цијелу криву)
   weights: ['id', 'date', 'kg', 'createdAt', 'updatedAt', 'deleted'],
+  // рецепти тренера (само кад је укључено „Рецепти и калкулатор“)
+  recipes: ['id', 'code', 'baseCode', 'name', 'ch', 'fast', 'min', 'serv', 'std', 'big', 'batch', 'unit', 'prep', 'tip', 'm', 'archived', 'createdAt', 'updatedAt', 'deleted'],
 };
 export const SHARE_TABLES = Object.keys(KEEP);
 
@@ -83,8 +86,14 @@ export async function collectShared(db, clientId, today) {
     const v = (f.values || []).find((x) => x.paramId === 'tezina' && typeof x.value === 'number');
     return v || f.deleted ? { id: f.id, date: f.date, kg: v ? v.value : null, createdAt: f.createdAt, updatedAt: f.updatedAt, deleted: f.deleted || !v ? 1 : 0 } : null;
   }).filter((w) => w && w.date >= from);
+  // калкулатор калорија: пол, датум рођења, висина, активност и смјер циља — само кад је укључено
+  if (client) {
+    client = client.vjFood ? { ...client, vjGoalDir: goalDir(client.goal) } : { ...client };
+    if (!client.vjFood) for (const k of ['sex', 'birthDate', 'heightCm', 'activity']) delete client[k];
+  }
+  const recipes = client?.vjFood ? await db.recipes.toArray() : [];
   return [
-    ...(client ? [['clients', client]] : []), ...weights.map((r) => ['weights', r]), ...exercises.map((r) => ['exercises', r]), ...sessions.map((r) => ['sessions', r]),
+    ...(client ? [['clients', client]] : []), ...weights.map((r) => ['weights', r]), ...recipes.map((r) => ['recipes', r]), ...exercises.map((r) => ['exercises', r]), ...sessions.map((r) => ['sessions', r]),
     ...ses.map((r) => ['sessionExercises', r]), ...sets.map((r) => ['sets', r]),
   ].filter(([, r]) => r.updatedAt).map(([tbl, r]) => ({ tbl, rec: toShared(tbl, r) }));
 }

@@ -50,9 +50,16 @@ export async function renderClientAccess(root, c) {
       <p class="small muted">Порука садржи везу, е-пошту и код — <b>не и лозинку</b> (њу дајте лично). „Нови код“: стари код престаје да ради, клијент уноси нови. ${cloud.shareProblem() ? `<br><span class="err">${esc(cloud.shareProblem())}</span>` : ''}</p>
       <p class="err" id="ca-err"></p></section>
     ${funCard(c, done)}
+    <section class="card pad stack"><div class="row between"><h3>🍽️ Рецепти и калкулатор калорија</h3>
+      <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="ca-food" ${c.vjFood ? 'checked' : ''}> <b>${c.vjFood ? 'укључено' : 'искључено'}</b></label></div>
+      <p class="small muted">Клијент у апликацији добија картицу <b>Исхрана</b>: сви ваши рецепти (кувар „Посно &amp; Фит“ и ваши сопствени/измијењени из Лаба) и калкулатор калорија са дневним бројачем. За калкулатор се шаљу и пол, датум рођења, висина, активност и смјер циља из профила (тежина из мјерења).</p></section>
     <section class="card pad stack"><h3>Потврђено са телефона</h3>
       ${done.length ? `<div class="list">${done.slice(0, 20).map((x) => `<a class="litem" href="#/trening/${x.id}"><div class="grow"><b>${esc(x.programName || 'Тренинг')}</b><small>${esc(x.date)} · потврђено ${fmtDateTime(x.clientDoneAt)}${x.bodyWeightKg ? ' · ⚖️ ' + esc(String(x.bodyWeightKg).replace('.', ',')) + ' kg' : ''}${x.mood ? ' · ' + esc(MOOD_LABEL[x.mood] || '') : ''}${c.vjFun && cleanNuts(x.clientNuts) ? ' · 🌰 ' + x.clientNuts.s + (x.clientNuts.b ? ' + велики' : '') : ''}${x.clientNote ? ' · „' + esc(x.clientNote) + '“' : ''}</small></div><span class="chip ${x.status === 'done' ? 'ok' : 'muted'}">${x.status === 'done' ? 'урађено' : esc(x.status)}</span></a>`).join('')}</div>` : '<p class="muted small">Још ништа није потврђено.</p>'}
     </section>`;
+  root.querySelector('#ca-food').onchange = async (e) => {
+    try { await repo.saveClient({ id: c.id, vjFood: e.target.checked ? 1 : 0 }); toast(e.target.checked ? 'Укључено — рецепти стижу на телефон при сљедећем преносу.' : 'Искључено.'); renderClientAccess(root, await repo.getClient(c.id)); }
+    catch (x) { err(x); }
+  };
   root.querySelector('#ca-fun').onchange = async (e) => {
     try { await repo.saveClient({ id: c.id, vjFun: e.target.checked ? 1 : 0 }); toast(e.target.checked ? 'Укључено — на телефону стиже при сљедећем преносу.' : 'Искључено.'); renderClientAccess(root, await repo.getClient(c.id)); }
     catch (x) { err(x); }

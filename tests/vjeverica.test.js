@@ -182,3 +182,34 @@ describe('профил клијента: тежина и вјеверица', ()
     expect(goalProgress({ text: '', n: 50 }, 10)).toBeNull();
   });
 });
+
+describe('исхрана у апликацији клијента', () => {
+  it('рецепти и подаци за калкулатор иду само кад тренер укључи', async () => {
+    const db = createDb('vjf-' + Math.random());
+    const repo = createRepo(db); await repo.init();
+    const c = await repo.saveClient({ firstName: 'Сања', lastName: 'Пајић', sex: 'f', heightCm: 168, birthDate: '1994-05-20', goal: 'Смањење тежине' });
+    await repo.saveRecipe({ name: 'Мој смути', ch: 'uzine', fast: 'voda', min: 5, std: [['Банана', 100, 'g']], big: [['Банана', 150, 'g']], m: [[90, 135], [1, 2], [23, 34], [0, 0], [3, 4]] });
+    let sh = await collectShared(db, c.id, '2026-12-10');
+    expect(sh.some((x) => x.tbl === 'recipes')).toBe(false);
+    expect(sh.find((x) => x.tbl === 'clients').rec).not.toHaveProperty('heightCm');
+    await repo.saveClient({ id: c.id, vjFood: 1 });
+    sh = await collectShared(db, c.id, '2026-12-10');
+    expect(sh.find((x) => x.tbl === 'recipes').rec).toMatchObject({ name: 'Мој смути', fast: 'voda' });
+    expect(sh.find((x) => x.tbl === 'clients').rec).toMatchObject({ heightCm: 168, sex: 'f', vjGoalDir: 'down' });
+  });
+
+  it('калкулатор: узраст, унос и дневни збир', async () => {
+    const { ageFrom, calcInput, calcResult, eatenTotals, loadRecipes } = await import('../src/client/food.js');
+    expect(ageFrom('1994-05-20', '2026-05-19')).toBe(31);
+    expect(ageFrom('1994-05-20', '2026-05-20')).toBe(32);
+    const inp = calcInput(null, { sex: 'f', birthDate: '1994-05-20', heightCm: 168, activity: 1.55, vjGoalDir: 'down' }, 62.4);
+    expect(inp).toMatchObject({ sex: 'f', cm: 168, kg: 62.4, goal: 'down' });
+    const r = calcResult(inp);
+    expect(r.kcal % 10).toBe(0);
+    expect(r.kcal).toBeGreaterThan(1500);
+    expect(eatenTotals([{ kcal: 400, p: 30 }, { kcal: 80, p: 0 }])).toMatchObject({ kcal: 480, p: 30 });
+    const all = loadRecipes([{ id: 'x', code: 'М.01', baseCode: null, name: 'Мој смути', ch: 'uzine', fast: 'voda', min: 5, std: [], big: [], m: [[90, 135], [1, 2], [23, 34], [0, 0], [3, 4]] }]);
+    expect(all.some((x) => x.name === 'Мој смути')).toBe(true);
+    expect(all.length).toBeGreaterThan(50);
+  });
+});

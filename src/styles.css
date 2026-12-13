@@ -987,3 +987,307 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .cc-top b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 }
 @media (max-width:640px){.btn.big,.row>.btn{white-space:normal;text-align:center;max-width:100%}}
+
+/* нови мјесечни PDF (у изради) — папир, независно од теме апликације */
+.mpdf{--ink:#1f1a14;--mut:#6f665b;--gold:#8a5a1c;background:#fff;color:var(--ink);max-width:820px;width:100%;margin:0 auto;padding:30px 36px;border-radius:6px;box-shadow:0 6px 30px rgba(0,0,0,.25);font:14px/1.5 var(--f-body)}
+.mp-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:11.5px;letter-spacing:.06em;color:var(--mut);padding-bottom:6px;border-bottom:1px solid #d9d2c7}
+.mp-top b{color:var(--ink);font-weight:600;letter-spacing:.02em}
+.mp-client{display:flex;align-items:center;gap:16px;margin:16px 0 6px}
+.mp-client>div:first-child{flex:1;min-width:0}
+.mp-client h1{font:600 28px/1.15 Georgia,"Iowan Old Style",serif;color:var(--ink);-webkit-text-fill-color:currentColor;background:none;text-transform:none;letter-spacing:0;margin:0}
+.mp-client p{color:var(--mut);margin:2px 0 0}
+.mp-grade{text-align:center;border:1.5px solid var(--gold);border-radius:10px;padding:4px 16px}
+.mp-grade b{display:block;font:600 28px/1.1 Georgia,serif;color:var(--gold)}
+.mp-grade small{font-size:11px;color:var(--mut)}
+.mpdf h2{font:600 12px var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:18px 0 8px;font-style:normal;background:none;-webkit-text-fill-color:currentColor}
+.mp-fig{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;min-height:120px}
+.mp-fig figure{margin:0}
+.mp-fig svg{width:100%;height:auto;display:block}
+.mp-fig .ln{fill:none;stroke:#3d342a;stroke-width:1.6}
+.mp-fig .dt{fill:#fff;stroke:#3d342a;stroke-width:2}
+.mp-fig .nm{font:600 23px var(--f-body);fill:#1f1a14}
+.mp-fig .pc{font:700 25px var(--f-body);fill:#8a5a1c}
+.mp-fig .pc.off{fill:#8b8378;font-weight:600}
+.mp-fig .vt{font:600 22px var(--f-body);fill:#6f665b;letter-spacing:.14em;text-transform:uppercase}
+.mp-legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:11.5px;color:var(--mut);margin-top:6px}
+.mp-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mp-note{color:var(--mut);font-size:13px}
+.mpdf+.mpdf{margin-top:18px}
+.mp-client+h2{margin-top:14px}
+.mp-wins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mp-wins>div{border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:1px}
+.mp-wins span{font-size:18px;line-height:1.2}
+.mp-wins b{font-size:15px;line-height:1.25}
+.mp-wins small{font-size:11.5px;color:#6f665b}
+.mp-wins .w0{background:#f7ead2}.mp-wins .w0 b{color:#5c3b12}
+.mp-wins .w1{background:#eaf1df}.mp-wins .w1 b{color:#2f4f14}
+.mp-wins .w2{background:#e3f0ea}.mp-wins .w2 b{color:#14473a}
+.mp-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px;text-align:center}
+.mp-kpi.k2{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 8px}
+.mp-kpi>div{border:1px solid #e3ddd3;border-radius:9px;padding:6px}
+.mp-kpi b{display:block;font:600 19px/1.2 var(--f-body);color:#1f1a14}
+.mp-kpi small{font-size:11px;color:#6f665b}
+.mp-two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:22px}
+.mp-two.w2{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.mp-chart{width:100%;height:auto;display:block}
+.mp-chart .ax{stroke:#d9d2c7;stroke-width:1}
+.mp-chart .vl{font:600 10.5px var(--f-body)}
+.mp-chart .mx{font:500 10.5px var(--f-body);fill:#6f665b}
+.mp-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.mp-cal b{font-size:10px;color:#8b8378;font-weight:600}
+.mp-cal i{font-style:normal;font-size:11px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:4px;color:#8b8378;background:#f4f1ec}
+.mp-cal i:empty{background:none}
+.mp-cal i.d{background:#8a5a1c;color:#fff;font-weight:600}
+.mp-cal i.x{background:#f3c9c4;color:#7a2a22}
+.mp-cal i.p{box-shadow:inset 0 0 0 1px #c9c4bb;background:#fff}
+.mp-leg{display:flex;gap:12px;font-size:11px;color:#6f665b;margin-top:6px}
+.mp-leg i,.mp-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.mp-leg i.d{background:#8a5a1c}.mp-leg i.x{background:#f3c9c4}
+.mp-prs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 22px}
+.mp-prs>div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eee8df;padding:4px 0;font-size:13px}
+.mp-prs b{white-space:nowrap}
+.mp-quote{margin:18px 0 0;border-left:3px solid #8a5a1c;padding:6px 16px}
+.mp-quote p{font:italic 16px/1.5 Georgia,"Iowan Old Style",serif;color:#1f1a14;margin:0}
+.mp-quote cite{display:block;font:normal 11.5px var(--f-body);color:#6f665b;margin-top:4px}
+.mp-foot{display:flex;justify-content:space-between;gap:10px;margin-top:18px;padding-top:7px;border-top:1px solid #e3ddd3;font-size:11px;color:#8b8378}
+.mp-bar{display:grid;grid-template-columns:100px minmax(0,1fr) 36px;gap:8px;align-items:center;font-size:12.5px;margin:3px 0}
+.mp-bar i{display:block;height:9px;border-radius:4px;background:#f1ede6}
+.mp-bar i b{display:block;height:9px;border-radius:4px;background:#b98236}
+.mp-bar em{font-style:normal;text-align:right;color:#6f665b}
+.mp-tb{width:100%;border-collapse:collapse;font-size:12.5px}
+.mp-tb th{font:600 10.5px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:#6f665b;text-align:right;padding:4px 6px;border-bottom:1.5px solid #8a5a1c}
+.mp-tb td{padding:4px 6px;border-bottom:1px solid #eee8df;text-align:right}
+.mp-tb th:first-child,.mp-tb td:first-child,.mp-tb .l{text-align:left}
+.mp-tb tr.miss td{color:#a23b30}
+.mp-feel{margin:5px 0;font-size:12.5px}
+.mp-feel>div{display:flex;justify-content:space-between;gap:8px}
+.mp-feel em{font-style:normal;color:#6f665b}
+.mp-feel p{display:flex;gap:3px;margin:3px 0 0}
+.mp-feel p i{flex:1;height:6px;border-radius:2px;background:#f1ede6}
+.mp-feel p i.on{background:#8a5a1c}
+.mp-fine{font-size:10.5px;color:#8b8378;margin-top:12px;line-height:1.4}
+.mp-opts{display:grid;gap:6px}
+.mp-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-2);border-radius:10px;padding:8px 10px;cursor:pointer}
+.mp-opt.on{border-color:var(--accent);background:var(--accent-soft)}
+.mp-opt input{margin-top:4px}
+@media screen and (max-width:640px){
+  .mpdf{padding:16px 12px}
+  .mp-two,.mp-two.w2{grid-template-columns:minmax(0,1fr)}
+  .mp-wins{grid-template-columns:minmax(0,1fr)}
+  .mp-fig{grid-template-columns:minmax(0,1fr)}
+  .mp-prs{grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  @page{size:A4;margin:10mm}
+  .mpdf{box-shadow:none;border-radius:0;padding:0;max-width:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .mpdf+.mpdf{break-before:page;margin-top:0}
+  .mp-fig,.mp-two>div,.mp-wins,.mp-quote{break-inside:avoid}
+}
+/* мјесечни PDF на једној А4 страни (794 × 1123 px = 210 × 297 mm) */
+.mpdf.one{max-width:794px;padding:26px 34px 20px;font-size:12px;line-height:1.4}
+.mpdf.one h2{margin:12px 0 5px;font-size:10.5px}
+.mp-head{display:flex;align-items:center;gap:16px;margin:12px 0 0}
+.mp-head>div:first-child{flex:1;min-width:0}
+.mp-head h1{font:600 26px/1.15 Georgia,"Iowan Old Style",serif;color:var(--ink);-webkit-text-fill-color:currentColor;background:none;text-transform:none;letter-spacing:0;margin:0}
+.mp-head p{color:var(--mut);margin:1px 0 0;font-size:12.5px}
+.mp-stats{color:var(--mut);font-size:12px}
+.mp-stats b{color:var(--ink);font-weight:600}
+.mp-head .mp-stats{margin-top:5px}
+.mp-ring{flex:none;width:84px;height:84px;border-radius:50%;border:3px solid var(--gold);box-shadow:0 0 0 4px #f7ead2,inset 0 0 0 2px #fff;background:#fffaf1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.mp-ring b{font:700 36px/1 Georgia,serif;color:var(--gold)}
+.mp-ring small{font-size:8.5px;line-height:1.1;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-top:2px}
+.mpdf.one .mp-wins{gap:8px}
+.mpdf.one .mp-wins>div{flex-direction:row;align-items:center;gap:8px;padding:6px 10px;border-radius:8px}
+.mpdf.one .mp-wins p{margin:0;display:flex;flex-direction:column;min-width:0}
+.mpdf.one .mp-wins b{font-size:12.5px}
+.mpdf.one .mp-wins small{font-size:10.5px}
+.mp-three{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr);gap:20px}
+.mpdf.one .mp-two{gap:20px}
+.mpdf.one .mp-two.w2{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.mpdf.one .mp-cal{gap:2px}
+.mpdf.one .mp-cal i{height:17px;font-size:9.5px;border-radius:3px}
+.mpdf.one .mp-cal b{font-size:9px}
+.mpdf.one .mp-leg{margin-top:4px;font-size:10px}
+.mpdf.one .mp-feel{margin:3px 0 6px;font-size:11.5px}
+.mpdf.one .mp-feel p i{height:5px}
+.mpdf.one .mp-note{font-size:11px;margin:3px 0 0}
+.mpdf.one .mp-fig{min-height:0}
+.mpdf.one .mp-fig .nm{font-size:27px}
+.mpdf.one .mp-fig .pc{font-size:28px}
+.mpdf.one .mp-legend{margin-top:2px;font-size:10.5px}
+.mpdf.one .mp-tb{font-size:11.5px}
+.mpdf.one .mp-tb th{font-size:9.5px;padding:2px 5px}
+.mpdf.one .mp-tb td{padding:2.5px 5px}
+.mp-tb td.mu{color:var(--mut)}
+.mp-tb td.up{color:#2f6a1f;font-weight:600;white-space:nowrap}
+.mpdf.one .mp-bar{grid-template-columns:92px minmax(0,1fr) 32px;font-size:11.5px;margin:2px 0}
+.mpdf.one .mp-bar i,.mpdf.one .mp-bar i b{height:7px}
+.mp-ses{display:grid;grid-template-columns:auto auto 1fr auto auto 1fr;column-gap:10px;font-size:11.5px}
+.mp-ses span{padding:2px 0;border-bottom:1px solid #eee8df;text-align:right}
+.mp-ses span:nth-child(3n+1){text-align:left}
+.mp-ses span:nth-child(6n+4){padding-left:12px;border-left:1px solid #e3ddd3}
+.mp-ses .hd{font:600 9.5px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);border-bottom:1.5px solid var(--gold)}
+.mp-ses .miss{color:#a23b30}
+.mpdf.one .mp-quote{margin:12px 0 0;padding:3px 14px}
+.mpdf.one .mp-quote p{font-size:13.5px}
+.mpdf.one .mp-quote cite{font-size:10.5px;margin-top:2px}
+.mpdf.one .mp-foot{margin-top:10px;padding-top:5px;font-size:9.5px}
+.mpdf.one .mp-foot span:last-child{text-align:right}
+@media screen and (max-width:640px){.mp-three{grid-template-columns:minmax(0,1fr)}.mp-ses{grid-template-columns:auto auto 1fr}.mp-ses span:nth-child(6n+4){padding-left:0;border-left:0}.mp-ses .hd:nth-child(n+4){display:none}}
+@media print{
+  @page{size:A4;margin:0}
+  .mpdf.one{width:210mm;max-width:none;height:297mm;overflow:hidden}
+}
+.mpdf.one .mp-ses span{padding:1px 0}
+.mpdf.one .mp-tb td{padding:1.5px 5px}
+.mpdf.one .mp-ring{width:76px;height:76px}
+.mpdf.one .mp-ring b{font-size:32px}
+.mpdf.one .mp-head{margin-top:8px}
+.mpdf.one .mp-chart .vl{font-size:12px}
+.mpdf.one .mp-chart .mx{font-size:11px}
+@media print{.mpdf.one{width:794px;height:var(--ph,1123px)}}
+/* мјесечни PDF — модерна палета (тиркизна + индиго, неутрално сива) и уредни оквири */
+.mpdf.one{--ink:#0f172a;--mut:#64748b;--gold:#0f766e;--acc:#0f766e;--acc2:#6366f1;--ln:#e2e8f0;--soft:#f8fafc;
+  font-family:-apple-system,"SF Pro Text","Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--ink);padding:24px 30px 22px}
+.mpdf.one .mp-top{border-bottom:1px solid var(--ln);color:var(--mut)}
+.mpdf.one .mp-head h1{font:700 26px/1.15 -apple-system,"SF Pro Display","Segoe UI",Inter,Roboto,sans-serif;letter-spacing:-.01em}
+.mpdf.one .mp-ring{border:0;background:conic-gradient(from 210deg,#0f766e,#2bb3a3,#6366f1,#0f766e);box-shadow:0 4px 14px rgba(15,118,110,.25);position:relative}
+.mpdf.one .mp-ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.mpdf.one .mp-ring>*{position:relative}
+.mpdf.one .mp-ring b{font:800 32px/1 -apple-system,"Segoe UI",Inter,sans-serif;color:var(--acc)}
+.mpdf.one .mp-wins{margin-top:12px}
+.mpdf.one .mp-wins>div{border:1px solid var(--ln);background:#fff;border-radius:10px;padding:7px 10px;border-left:4px solid}
+.mpdf.one .mp-wins .w0{border-left-color:#f59e0b}.mpdf.one .mp-wins .w0 b{color:#92400e}
+.mpdf.one .mp-wins .w1{border-left-color:#0f766e}.mpdf.one .mp-wins .w1 b{color:#115e59}
+.mpdf.one .mp-wins .w2{border-left-color:#6366f1}.mpdf.one .mp-wins .w2 b{color:#3730a3}
+.mpdf.one .mp-wins small{color:var(--mut)}
+.mp-card{border:1px solid var(--ln);border-radius:10px;padding:8px 11px 9px;background:#fff;min-width:0}
+.mpdf.one .mp-card h2{margin:0 0 6px;font:700 9.5px/1.3 -apple-system,"Segoe UI",Inter,sans-serif;letter-spacing:.09em;color:var(--mut)}
+.mpdf.one .mp-three,.mpdf.one .mp-two{gap:10px;margin-top:10px}
+.mpdf.one>.mp-card{margin-top:10px}
+.mpdf.one .mp-three{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,.9fr)}
+.mpdf.one .mp-chart .gl{stroke:#eef2f6;stroke-width:1}
+.mpdf.one .mp-chart .mx{font:500 9px -apple-system,"Segoe UI",Inter,sans-serif;fill:#94a3b8}
+.mpdf.one .mp-chart .pv{font:700 9px -apple-system,"Segoe UI",Inter,sans-serif}
+.mp-cl{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10px;color:var(--ink);margin-top:2px}
+.mp-cl i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:3px}
+.mp-cl .mu{color:var(--mut);margin-left:auto}
+.mpdf.one .mp-cal i{background:var(--soft);color:#94a3b8}
+.mpdf.one .mp-cal i:empty{background:none}
+.mpdf.one .mp-cal i.d{background:var(--acc);color:#fff}
+.mpdf.one .mp-cal i.x{background:#fee2e2;color:#b91c1c}
+.mpdf.one .mp-cal b{color:#94a3b8}
+.mpdf.one .mp-leg{color:var(--mut)}
+.mpdf.one .mp-leg i.d{background:var(--acc)}.mpdf.one .mp-leg i.x{background:#fee2e2}
+.mpdf.one .mp-feel p i{background:#eef2f6}
+.mpdf.one .mp-feel p i.on{background:linear-gradient(90deg,#0f766e,#2bb3a3)}
+.mpdf.one .mp-feel em{color:var(--mut)}
+.mpdf.one .mp-fig .ln{stroke:#334155;stroke-width:1.4}
+.mpdf.one .mp-fig .dt{stroke:#334155}
+.mpdf.one .mp-fig .nm{fill:#0f172a;font-family:-apple-system,"Segoe UI",Inter,sans-serif}
+.mpdf.one .mp-fig .pc{fill:#0f766e;font-family:-apple-system,"Segoe UI",Inter,sans-serif}
+.mpdf.one .mp-fig .pc.off{fill:#94a3b8}
+.mpdf.one .mp-fig .vt{fill:#94a3b8;font-family:-apple-system,"Segoe UI",Inter,sans-serif}
+.mpdf.one .mp-legend{color:var(--mut)}
+.mpdf.one .mp-tb th{color:var(--mut);border-bottom:1.5px solid var(--ln);font-family:inherit}
+.mpdf.one .mp-tb td{border-bottom:1px solid #f1f5f9}
+.mpdf.one .mp-tb tr:last-child td{border-bottom:0}
+.mpdf.one .mp-tb td.up{color:#047857}
+.mpdf.one .mp-tb tr.miss td{color:#b91c1c}
+.mpdf.one .mp-bar i{background:#eef2f6}
+.mpdf.one .mp-bar i b{background:linear-gradient(90deg,#0f766e,#2bb3a3)}
+.mpdf.one .mp-bar em{color:var(--mut)}
+.mpdf.one .mp-ses{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:12px;font-size:inherit}
+.mpdf.one .mp-ses .mp-tb{font-size:11px}
+.mp-total{margin:5px 0 0;padding-top:4px;border-top:1px solid var(--ln);font-size:11px;color:var(--mut)}
+.mp-total b{color:var(--ink)}
+.mpdf.one .mp-quote{border-left:3px solid var(--acc);background:var(--soft);border-radius:0 8px 8px 0;padding:6px 14px;margin-top:10px}
+.mpdf.one .mp-quote p{color:var(--ink)}
+.mpdf.one .mp-quote cite{color:var(--mut)}
+.mpdf.one .mp-note b{color:var(--ink)}
+@media print{.mp-card{break-inside:avoid}}
+.mpdf.one .mp-ses{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mpdf.one .mp-ses .mp-tb td,.mpdf.one .mp-ses .mp-tb th{white-space:nowrap;padding:1.5px 4px}
+.mpdf.one .mp-two.w2{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
+.mpdf.one .mp-ses .mp-tb td .mp-dn{background:none;padding:0;border:0;color:var(--mut);display:inline-block;width:26px}
+.mpdf.one{padding:18px 30px 16px}
+.mpdf.one .mp-three,.mpdf.one .mp-two,.mpdf.one>.mp-card,.mpdf.one .mp-quote{margin-top:8px}
+.mpdf.one .mp-wins{margin-top:8px}
+.mpdf.one .mp-three,.mpdf.one .mp-two{gap:8px}
+.mp-card{padding:6px 10px 7px}
+.mpdf.one .mp-fig{padding:0 34px}
+.mpdf.one .mp-ring{width:70px;height:70px}
+.mpdf.one .mp-ring b{font-size:30px}
+.mpdf.one .mp-head{margin-top:6px}
+/* мјесечни PDF — топла палета (теракота, ћилибар, топло сива) */
+.mpdf.one{--ink:#2a211b;--mut:#7a6a5e;--gold:#c2410c;--acc:#c2410c;--acc2:#b08442;--ln:#ece4db;--soft:#fbf7f3}
+.mpdf.one .mp-top{border-bottom:0;padding-bottom:0}
+.mp-title{text-align:center;font:650 15px/1.3 -apple-system,"SF Pro Display","Segoe UI",Inter,Roboto,sans-serif;letter-spacing:.02em;color:var(--ink);padding:4px 0 7px;border-bottom:1px solid var(--ln)}
+.mpdf.one .mp-ring{width:94px;height:94px;background:conic-gradient(from 210deg,#9a3412,#e07a3f,#f0b45a,#9a3412);box-shadow:0 4px 14px rgba(194,65,12,.22)}
+.mpdf.one .mp-ring::before{inset:6px}
+.mpdf.one .mp-ring b{font-size:34px;color:#9a3412}
+.mpdf.one .mp-ring small{font-size:8px;letter-spacing:.05em;margin-top:3px}
+.mpdf.one .mp-wins .w0{border-left-color:#d97706}.mpdf.one .mp-wins .w0 b{color:#92400e}
+.mpdf.one .mp-wins .w1{border-left-color:#c2410c}.mpdf.one .mp-wins .w1 b{color:#9a3412}
+.mpdf.one .mp-wins .w2{border-left-color:#b45372}.mpdf.one .mp-wins .w2 b{color:#8a2f4f}
+.mpdf.one .mp-chart .gl{stroke:#f1ebe4}
+.mpdf.one .mp-chart .mx{fill:#a8998c}
+.mpdf.one .mp-cal i{color:#a8998c}
+.mpdf.one .mp-cal b{color:#a8998c}
+.mpdf.one .mp-cal i.d{background:#c2410c}
+.mpdf.one .mp-leg i.d{background:#c2410c}
+.mpdf.one .mp-feel p i{background:#f1ebe4}
+.mpdf.one .mp-feel p i.on,.mpdf.one .mp-bar i b{background:linear-gradient(90deg,#c2410c,#f0a35a)}
+.mpdf.one .mp-bar i{background:#f1ebe4}
+.mpdf.one .mp-fig .ln,.mpdf.one .mp-fig .dt{stroke:#4a3c32}
+.mpdf.one .mp-fig .nm{fill:#2a211b}
+.mpdf.one .mp-fig .pc{fill:#c2410c}
+.mpdf.one .mp-fig .pc.off,.mpdf.one .mp-fig .vt{fill:#a8998c}
+.mpdf.one .mp-tb td{border-bottom-color:#f5f0ea}
+.mpdf.one .mp-tb td.up{color:#15803d}
+.mpdf.one .mp-quote cite{line-height:1.35}
+.mpdf.one .mp-quote cite b{color:var(--ink);font-weight:600}
+.mpdf.one .mp-ring{margin:-8px 0 -10px}
+.mp-title{padding:2px 0 6px}
+.mpdf.one .mp-fig{padding:0 42px}
+.mpdf.one .mp-quote{padding:5px 14px}
+.mpdf.one .mp-quote cite{margin-top:1px}
+/* зелена оцјена и одрађени дани; заглавље (тренер + наслов) поравнато по средини */
+.mpdf.one .mp-top{justify-content:center;text-align:center;font-size:11px;letter-spacing:.08em;padding-bottom:1px}
+.mpdf.one .mp-top b{text-transform:uppercase;letter-spacing:.12em;font-size:10.5px}
+.mpdf.one .mp-ring{background:conic-gradient(from 210deg,#166534,#22a35a,#86c99a,#166534);box-shadow:0 4px 14px rgba(22,101,52,.22)}
+.mpdf.one .mp-ring b{color:#166534}
+.mpdf.one .mp-cal i.d,.mpdf.one .mp-leg i.d{background:#2f8f4e}
+/* сјенке оквира, већи аватари, без розе боје */
+.mpdf.one .mp-card,.mpdf.one .mp-wins>div{box-shadow:0 1px 2px rgba(60,40,20,.06),0 3px 10px rgba(60,40,20,.08);border-color:#efe8e0}
+.mpdf.one .mp-fig{padding:0;gap:0}
+.mpdf.one .mp-wins .w2{border-left-color:#8a5a1c}.mpdf.one .mp-wins .w2 b{color:#6b4416}
+.mpdf.one .mp-cal i.x{background:#efe6dc;color:#9a3412;text-decoration:line-through}
+.mpdf.one .mp-leg i.x{background:#efe6dc}
+.mpdf.one .mp-tb tr.miss td{color:#9a3412}
+@media print{.mpdf.one .mp-card,.mpdf.one .mp-wins>div{box-shadow:0 0 0 .5px #e6dccf,0 2px 6px rgba(60,40,20,.12)}}
+.mpdf.one .mp-bar{margin:1px 0}
+.mpdf.one .mp-card .mp-note{margin-top:2px}
+.mpdf.one .mp-three{margin-top:8px}
+.mpdf.one .mp-head{margin-top:2px}
+.mp-fh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.mpdf.one .mp-fh h2{margin:0}
+.mpdf.one .mp-fh .mp-legend{margin:0;justify-content:flex-end}
+.mpdf.one .mp-fig .nm{font-size:24px}
+.mpdf.one .mp-fig .pc{font-size:25px}
+.mpdf.one .mp-bar em{color:#15803d;font-weight:600}
+.mpdf.one .mp-quote{padding:4px 14px}
+.mpdf.one .mp-wins>div{padding:6px 10px}
+.mpdf.one .mp-fig{gap:18px}
+.mpdf.one .mp-feel p i.on,.mpdf.one .mp-bar i b{background:linear-gradient(90deg,#166534,#3fae66)}
+@media screen and (max-width:640px){
+  .mpdf.one{padding:14px 12px}
+  .mpdf.one .mp-three,.mpdf.one .mp-two,.mpdf.one .mp-two.w2,.mpdf.one .mp-ses,.mpdf.one .mp-wins{grid-template-columns:minmax(0,1fr)}
+  .mpdf.one .mp-fig{grid-template-columns:minmax(0,1fr);gap:4px}
+  .mpdf.one .mp-fh{flex-direction:column;align-items:flex-start}
+}
+/* штампа мјесечног извјештаја: лист почиње тачно у ћошку папира (без маргина апликације) */
+@media print{
+  .main:has(.mpdf.one),.main:has(.mpdf.one) .wrap.report{padding:0!important;margin:0!important;gap:0!important}
+  .mpdf.one{margin:0!important}
+}

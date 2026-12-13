@@ -1,5 +1,5 @@
 // „Мој тренинг“ → картица Музика:
-//  1) моје плејлисте (линкови на Spotify / YouTube Music / Apple Music) — свирају у тој апликацији,
+//  моје YouTube плејлисте — отварају се у Brave прегледачу (без реклама, свира и на закључаном екрану).
 //     па раде и на закључаном екрану;
 //  2) плејер за пјесме са телефона (MP3/M4A из Files) — чувају се само на телефону, контроле на
 //     закључаном екрану преко Media Session.
@@ -8,11 +8,11 @@ import { esc } from '../lib/util.js';
 
 const mdb = new Dexie('trener-muzika');
 mdb.version(1).stores({ songs: 'id, pos', links: 'id, pos' });
+// пјесме са телефона више нису у понуди — ослободи мјесто ако су раније додате
+mdb.songs.clear().catch(() => {});
 
 export const PRESETS = [
-  { title: 'Spotify — тренинг', url: 'https://open.spotify.com/search/workout', ico: '🟢' },
   { title: 'YouTube — музика за тренинг', url: 'https://www.youtube.com/results?search_query=workout%20music%20mix', ico: '🔴' },
-  { title: 'Apple Music — тренинг', url: 'https://music.apple.com/search?term=workout', ico: '🍎' },
 ];
 export const isHttps = (u) => /^https:\/\/[^\s/]+\.[^\s]+$/i.test(String(u || '').trim());
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -91,24 +91,16 @@ export async function musicView() {
   const total = songs.reduce((a, s) => a + (s.size || 0), 0), n = now();
   return `<div class="vj-wrap vj-music"><header class="vj-head"><div><div class="vj-kicker">Мој тренинг</div><h1>Музика</h1></div></header>
     <section class="vj-card"><h2>🎧 Моје плејлисте</h2>
-      <p class="vj-muted vj-small">Додир отвара Spotify, YouTube или Apple Music. YouTube се отвара у Brave прегледачу — без реклама и свира и кад је екран закључан (у Brave-у једном укључи: Подешавања → Медији → Позадинска репродукција). Онда се врати овдје и настави тренинг.</p>
+      <p class="vj-muted vj-small">YouTube плејлисте се отварају у Brave прегледачу — без реклама, и музика свира и кад је екран закључан (у Brave-у једном укључи: Подешавања → Медији → Позадинска репродукција). Онда се врати овдје и настави тренинг.</p>
       <div class="vj-links">${links.map((l) => `<div class="vj-link"><a href="${esc(openHref(l.url))}" target="_blank" rel="noopener"><span class="vj-lico">${icoFor(l.url)}</span><span><b>${esc(l.title)}</b><small>${isYouTube(l.url) ? 'YouTube · отвара се у Brave-у' : esc(host(l.url))}</small></span></a><button type="button" class="vj-x" data-dlink="${esc(l.id)}" aria-label="Обриши">✕</button></div>`).join('')
-        || '<p class="vj-muted vj-small">Још нема сачуваних плејлиста. Додај своју испод (у Spotify-ју: ⋯ → Подијели → Копирај линк).</p>'}</div>
+        || '<p class="vj-muted vj-small">Још нема сачуваних плејлиста. Додај своју испод (у YouTube-у: Подијели → Копирај линк).</p>'}</div>
       <details class="vj-other" ${links.length ? '' : 'open'}><summary>＋ Додај плејлисту</summary>
         <div class="vj-cgrid"><label class="vj-f wide"><span>Назив</span><input id="l-t" placeholder="нпр. Мој тренинг микс"></label>
-          <label class="vj-f wide"><span>Линк (https://…)</span><input id="l-u" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://open.spotify.com/playlist/…"></label></div>
+          <label class="vj-f wide"><span>YouTube линк</span><input id="l-u" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://www.youtube.com/playlist?list=…"></label></div>
         <button type="button" class="vj-btn primary" id="l-add">Сачувај плејлисту</button></details>
       <div class="vj-presets">${PRESETS.map((p) => `<a href="${esc(openHref(p.url))}" target="_blank" rel="noopener" class="vj-chipbtn">${p.ico} ${esc(p.title)}</a>`).join('')}</div>
     </section>
-    <section class="vj-card"><h2>📱 Пјесме са телефона</h2>
-      <p class="vj-muted vj-small">Изабери MP3/M4A датотеке (апликација Files). Чувају се само на овом телефону. Контроле су и на закључаном екрану; ако iPhone паузира музику кад закључаш екран, користи плејлисте изнад.</p>
-      ${songs.length ? `<div class="vj-player"><div class="vj-np">${n ? `<b>${esc(n.name)}</b><small>${n.playing ? 'свира' : 'пауза'}</small>` : '<b>Ништа не свира</b><small>изабери пјесму или пусти све</small>'}</div>
-        <div class="vj-pbtns"><button type="button" data-mu="prev" aria-label="Претходна">⏮</button><button type="button" class="big" data-mu="toggle" aria-label="Пусти/пауза">${n?.playing ? '⏸' : '▶'}</button><button type="button" data-mu="next" aria-label="Сљедећа">⏭</button>
-        <button type="button" id="mu-sh" class="${P.shuffle ? 'on' : ''}" aria-pressed="${P.shuffle}" aria-label="Насумично">🔀</button></div></div>
-      <ol class="vj-songs">${songs.map((s, i) => `<li class="${P.idx === i ? 'on' : ''}"><button type="button" class="vj-song" data-play="${i}"><span>${P.idx === i && n?.playing ? '🔊' : i + 1}</span>${esc(s.name)}</button><button type="button" class="vj-x" data-dsong="${esc(s.id)}" aria-label="Обриши">✕</button></li>`).join('')}</ol>
-      <p class="vj-muted vj-small">${songs.length} ${songs.length === 1 ? 'пјесма' : 'пјесама'} · ${mb(total)} MB</p>` : ''}
-      <label class="vj-btn primary vj-file">＋ Додај пјесме<input type="file" id="mu-f" accept="audio/*,.mp3,.m4a,.aac,.wav" multiple hidden></label>
-    </section></div>`;
+    </div>`;
 }
 
 export function bindMusic(root, { rerender, toast }) {
@@ -127,12 +119,12 @@ export function bindMusic(root, { rerender, toast }) {
   root.querySelectorAll('[data-dlink]').forEach((b) => (b.onclick = async () => { await mdb.links.delete(b.dataset.dlink); rerender(); }));
   root.querySelector('#l-add').onclick = async () => {
     const title = root.querySelector('#l-t').value.trim(), url = root.querySelector('#l-u').value.trim();
-    if (!isHttps(url)) { toast('Линк мора почињати са https://', true); return; }
+    if (!isHttps(url) || !isYouTube(url)) { toast('Упиши YouTube линк (https://www.youtube.com/… или https://youtu.be/…).', true); return; }
     const pos = ((await mdb.links.orderBy('pos').last())?.pos ?? 0) + 1;
     await mdb.links.put({ id: uid(), title: (title || host(url)).slice(0, 80), url, pos });
     toast('Плејлиста је сачувана.'); rerender();
   };
-  root.querySelector('#mu-f').onchange = async (e) => {
+  root.querySelector('#mu-f')?.addEventListener('change', async (e) => {
     const files = [...e.target.files].filter((f) => /^audio\//.test(f.type) || /\.(mp3|m4a|aac|wav)$/i.test(f.name));
     if (!files.length) return;
     try { await navigator.storage?.persist?.(); } catch { /* */ }
@@ -142,6 +134,6 @@ export function bindMusic(root, { rerender, toast }) {
       toast(`Додато: ${files.length} ${files.length === 1 ? 'пјесма' : 'пјесама'}.`);
     } catch { toast('Нема довољно мјеста на телефону за ове пјесме.', true); }
     await loadList(); rerender();
-  };
+  });
 }
 const st = { onMusic: null };

@@ -236,24 +236,34 @@ function strengthChart(lines, months) {
   <div class="mp-cl">${lines.map((l, n) => `<span><i style="background:${cols[n]}"></i>${esc(l.name.replace(/\s*\(.*?\)\s*/g, ' ').trim())}</span>`).join('')}</div>`;
 }
 
-/** један поглед: слика модела у средини, називи у правилним колонама лијево и десно, праве линије са једним прегибом */
+/** један поглед: слика модела у средини, називи у правилним колонама лијево и десно, праве линије са једним прегибом.
+ *  Уз сваку зону: удио у раду мјесеца (зелено) и раст снаге у односу на прошли мјесец (кад постоји поређење). */
 function viewSvg(v, w, h, title, gOf) {
-  const M = 168, W = w + 2 * M, GAP = 58;
+  const M = 168, W = w + 2 * M, GAP = 84, BOTTOM = h + 2;
   const cols = { L: [], R: [] };
   v.anchors.forEach((a) => cols[a.x < w / 2 ? 'L' : 'R'].push(a));
+  const pct = (x) => fmtNum(Math.abs(x), Math.abs(x) < 1 ? 1 : 0) + ' %';
   const out = [];
   for (const [k, arr] of Object.entries(cols)) {
     arr.sort((p, q) => p.y - q.y);
-    let last = -1e9;
-    for (const a of arr) {
-      const ly = Math.max(a.y, last + GAP); last = ly;
-      const g = gOf(a.cat), p = g?.monthPct;
-      const txt = !g?.work ? 'без рада' : p === null || p === undefined ? 'рађено' : (p > 0 ? '+' : p < 0 ? '−' : '') + fmtNum(Math.abs(p), Math.abs(p) < 1 ? 1 : 0) + ' %';
+    // натписи иду наниже без преклапања; ако посљедњи излази испод слике, цијела колона се помјери навише
+    const ys = []; let last = -1e9;
+    for (const a of arr) { last = Math.max(a.y, last + GAP); ys.push(last); }
+    const over = ys.length ? ys[ys.length - 1] + 48 - BOTTOM : 0;
+    if (over > 0) for (let i = ys.length - 1, lim = BOTTOM - 48; i >= 0; i--) { ys[i] = Math.min(ys[i], lim); lim = ys[i] - GAP; }
+    arr.forEach((a, i) => {
+      const ly = ys[i];
+      const g = gOf(a.cat), p = g?.monthPct, worked = !!g?.work;
       const ax = M + a.x, edge = k === 'L' ? M - 4 : M + w + 4, tx = k === 'L' ? M - 14 : M + w + 14, an = k === 'L' ? 'end' : 'start';
       const pts = Math.abs(ly - a.y) < 1 ? `${ax},${a.y} ${tx + (k === 'L' ? 4 : -4)},${a.y}` : `${ax},${a.y} ${edge},${a.y} ${edge},${ly} ${tx + (k === 'L' ? 4 : -4)},${ly}`;
-      out.push(`<polyline points="${pts}" class="ln"/><circle cx="${ax}" cy="${a.y}" r="4" class="dt"/>
-        <text x="${tx}" y="${ly - 4}" text-anchor="${an}" class="nm">${a.cat}</text><text x="${tx}" y="${ly + 24}" text-anchor="${an}" class="pc${g?.work && p > 0 ? '' : ' off'}">${txt}</text>`);
-    }
+      const lines = [`<text x="${tx}" y="${ly - 4}" text-anchor="${an}" class="nm">${a.cat}</text>`];
+      if (!worked) lines.push(`<text x="${tx}" y="${ly + 22}" text-anchor="${an}" class="pc off">без рада</text>`);
+      else {
+        lines.push(`<text x="${tx}" y="${ly + 22}" text-anchor="${an}" class="wk">${pct(g.sharePct ?? 0)} рада</text>`);
+        if (typeof p === 'number') lines.push(`<text x="${tx}" y="${ly + 46}" text-anchor="${an}" class="pc${p > 0 ? '' : ' off'}">снага ${p > 0 ? '+' : p < 0 ? '−' : ''}${pct(p)}</text>`);
+      }
+      out.push(`<polyline points="${pts}" class="ln"/><circle cx="${ax}" cy="${a.y}" r="4" class="dt"/>${lines.join('')}`);
+    });
   }
   return `<figure><svg viewBox="0 0 ${W} ${h + 40}" role="img" aria-label="${title}"><image href="${v.url}" x="${M}" y="0" width="${w}" height="${h}"/>${out.join('')}<text x="${W / 2}" y="${h + 30}" text-anchor="middle" class="vt">${title}</text></svg></figure>`;
 }

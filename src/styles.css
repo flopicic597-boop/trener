@@ -1291,3 +1291,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .main:has(.mpdf.one),.main:has(.mpdf.one) .wrap.report{padding:0!important;margin:0!important;gap:0!important}
   .mpdf.one{margin:0!important}
 }
+.mpdf.one .mp-fig .wk{font:700 23px -apple-system,"Segoe UI",Inter,sans-serif;fill:#15803d}
+.mpdf.one .mp-fig .pc{font-size:22px;font-weight:600}
+.mpdf.one .mp-fig .nm{font-size:22px}.mpdf.one .mp-fig .wk{font-size:21px}.mpdf.one .mp-fig .pc{font-size:20px}

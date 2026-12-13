@@ -232,9 +232,33 @@ function tabBar(active) {
   if (!active) { bar?.remove(); document.body.classList.remove('vj-tabbed'); return; }
   if (!bar) { bar = document.createElement('nav'); bar.id = 'vj-tabs'; bar.className = 'vj-tabs'; bar.setAttribute('aria-label', 'Мени'); document.body.append(bar); }
   document.body.classList.add('vj-tabbed');
-  bar.innerHTML = [['h', '#/', '🏋️', 'Тренинзи'], ...(hasFood ? [['f', '#/hrana', '🥗', 'Исхрана']] : []), ['m', '#/muzika', '🎵', 'Музика'], ['p', '#/profil', fun ? '🐿️' : '👤', 'Профил']]
-    .map(([k, href, ico, l]) => `<a href="${href}" class="${k === active ? 'on' : ''}"><span>${ico}</span>${l}</a>`).join('');
+  swTabs = [['h', '#/', '🏋️', 'Тренинзи'], ...(hasFood ? [['f', '#/hrana', '🥗', 'Исхрана']] : []), ['m', '#/muzika', '🎵', 'Музика'], ['p', '#/profil', fun ? '🐿️' : '👤', 'Профил']];
+  swActive = active;
+  bar.innerHTML = swTabs.map(([k, href, ico, l]) => `<a href="${href}" class="${k === active ? 'on' : ''}"><span>${ico}</span>${l}</a>`).join('');
+  if (swDir) { app.classList.remove('vj-slide-l', 'vj-slide-r'); void app.offsetWidth; app.classList.add(swDir > 0 ? 'vj-slide-l' : 'vj-slide-r'); swDir = 0; }
 }
+
+/* превлачење лијево/десно мијења картицу (Тренинзи · Исхрана · Музика · Профил) */
+let swTabs = [], swActive = '', swDir = 0, sw0 = null;
+addEventListener('touchstart', (e) => {
+  sw0 = null;
+  if (!swActive || e.touches.length !== 1 || !document.body.classList.contains('vj-tabbed')) return;
+  if (e.target.closest('input, textarea, select, .vj-chips, .vj-seg, .vj-timer, .vj-nuts, [contenteditable]')) return;
+  const t = e.touches[0];
+  if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // ивице екрана остају за „назад“ у Safari-ју
+  sw0 = { x: t.clientX, y: t.clientY, t: Date.now() };
+}, { passive: true });
+addEventListener('touchend', (e) => {
+  if (!sw0) return;
+  const t = e.changedTouches[0], dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t;
+  sw0 = null;
+  if (dt > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+  const i = swTabs.findIndex(([k]) => k === swActive), j = i + (dx < 0 ? 1 : -1);
+  if (i < 0 || j < 0 || j >= swTabs.length) return;
+  swDir = dx < 0 ? 1 : -1;
+  location.hash = swTabs[j][1];
+}, { passive: true });
+addEventListener('touchcancel', () => { sw0 = null; }, { passive: true });
 
 /* ---------------- музика ---------------- */
 async function renderMusic(h) {

@@ -89,11 +89,17 @@ export function createTimer() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && t) { lock(); tick(); } });
 
   function stop() { clearInterval(iv); iv = null; t = null; unlock(); clearTimeout(hideTo); el.hidden = true; el.className = 'vj-timer'; document.body.classList.remove('vj-has-timer'); }
-  function show() { clearTimeout(hideTo); el.hidden = false; document.body.classList.add('vj-has-timer'); clearInterval(iv); iv = setInterval(tick, 250); lock(); tick(); }
+  function show() { clearTimeout(hideTo); el.hidden = false; document.body.classList.add('vj-has-timer'); clearInterval(iv); iv = null; if (t?.mode !== 'offer') { iv = setInterval(tick, 250); lock(); } else unlock(); tick(); }
 
   function tick() {
     if (!t) return;
     const now = Date.now();
+    if (t.mode === 'offer') {
+      el.className = 'vj-timer offer';
+      el.innerHTML = `<div class="vj-t-main"><span class="vj-t-lbl">Серија урађена ✓</span><b class="vj-t-time">Одмор ${mmss(t.total)}</b></div>
+        <button type="button" class="vj-t-btn primary" data-t="go">▶ Крени одмор</button><button type="button" class="vj-t-btn" data-t="x" aria-label="Затвори">✕</button>`;
+      return;
+    }
     if (t.mode === 'rest') {
       const left = (t.end - now) / 1000;
       if (left <= 0) {
@@ -122,6 +128,7 @@ export function createTimer() {
     unlockAudio();
     const a = b.dataset.t;
     if (a === 'x') return stop();
+    if (a === 'go') { const sec = t.total; t = { mode: 'rest', end: Date.now() + sec * 1000, total: sec }; show(); return; }
     if (a === 'stop') {
       const sec = Math.round((Date.now() - t.start) / 1000), cb = t.onStop;
       stop();
@@ -143,6 +150,8 @@ export function createTimer() {
     rest(sec) { unlockAudio(); t = { mode: 'rest', end: Date.now() + sec * 1000, total: sec }; show(); },
     /** штоперица; onStop(sec) — упис у серију (или ништа за слободну штоперицу) */
     watch({ plan = null, label = '', onStop = null } = {}) { unlockAudio(); t = { mode: 'watch', start: Date.now(), plan, label, onStop }; show(); },
+    /** понуда одмора послије серије — одбројавање креће тек на додир „Крени одмор“ */
+    offer(sec) { if (t && (t.mode === 'watch' || t.mode === 'rest')) return; t = { mode: 'offer', total: sec }; show(); },
     get mode() { return t?.mode || null; },
     stop,
   };

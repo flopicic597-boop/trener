@@ -229,11 +229,22 @@ function stashCard(D, nt) {
 let hasFood = false;
 function tabBar(active) {
   let bar = document.getElementById('vj-tabs');
-  if (!hasFood || !active) { bar?.remove(); document.body.classList.remove('vj-tabbed'); return; }
+  if (!active) { bar?.remove(); document.body.classList.remove('vj-tabbed'); return; }
   if (!bar) { bar = document.createElement('nav'); bar.id = 'vj-tabs'; bar.className = 'vj-tabs'; bar.setAttribute('aria-label', 'Мени'); document.body.append(bar); }
   document.body.classList.add('vj-tabbed');
-  bar.innerHTML = [['h', '#/', '🏋️', 'Тренинзи'], ['f', '#/hrana', '🥗', 'Исхрана'], ['p', '#/profil', fun ? '🐿️' : '👤', 'Профил']]
+  bar.innerHTML = [['h', '#/', '🏋️', 'Тренинзи'], ...(hasFood ? [['f', '#/hrana', '🥗', 'Исхрана']] : []), ['m', '#/muzika', '🎵', 'Музика'], ['p', '#/profil', fun ? '🐿️' : '👤', 'Профил']]
     .map(([k, href, ico, l]) => `<a href="${href}" class="${k === active ? 'on' : ''}"><span>${ico}</span>${l}</a>`).join('');
+}
+
+/* ---------------- музика ---------------- */
+async function renderMusic(h) {
+  await loadAll();
+  st.mus = st.mus || (await import('./music.js'));
+  const keep = st.view === h ? scrollY : 0;
+  app.innerHTML = await st.mus.musicView();
+  scrollTo(0, keep); st.view = h;
+  st.mus.bindMusic(app, { rerender: () => (location.hash === h ? renderMusic(h) : null), toast });
+  tabBar('m');
 }
 
 /* ---------------- исхрана: рецепти и калкулатор калорија ---------------- */
@@ -525,16 +536,17 @@ async function sessionView(id) {
     <a href="#/" class="vj-back">‹ Тренинзи</a>
     <header class="vj-head"><div><div class="vj-kicker">${esc(fmtDateLong(s.date))}${s.time ? ' · ' + esc(s.time) : ''}</div><h1>${esc(s.programName || 'Тренинг')}</h1></div>
       <div class="vj-headr">${fun ? `<span class="vj-nutcount" id="nutc" title="Сакупљени љешници">${nutSvg(false, 24)}<b>${nDone}</b>/${all.length}</span>` : ''}<button type="button" class="vj-icon" id="freesw" aria-label="Штоперица" title="Штоперица">⏱</button></div></header>
-    ${done ? `<div class="vj-card vj-donebar">✓ Урађено${s.clientDoneAt ? ' · потврђено ' + esc(fmtDateTime(s.clientDoneAt)) : ''}${fun && s.clientNuts ? ` · сакупљено ${s.clientNuts.s} 🌰${s.clientNuts.b ? ' + велики' : ''}` : ''}. Вриједности и даље можете исправити.</div>` : '<p class="vj-muted vj-tip">Упишите шта сте стварно урадили ако се разликује од плана (празно = по плану). Додирните број серије кад је урађена — одмор креће сам.</p>'}
+    ${done ? `<div class="vj-card vj-donebar">✓ Урађено${s.clientDoneAt ? ' · потврђено ' + esc(fmtDateTime(s.clientDoneAt)) : ''}${fun && s.clientNuts ? ` · сакупљено ${s.clientNuts.s} 🌰${s.clientNuts.b ? ' + велики' : ''}` : ''}. Вриједности и даље можете исправити.</div>` : '<p class="vj-muted vj-tip">Упишите шта сте стварно урадили ако се разликује од плана (празно = по плану). Додирните број серије кад је урађена — онда „▶ Крени одмор“ кад будеш спремна.</p>'}
+    ${st.mus ? st.mus.miniHtml() : ''}
     <details class="vj-card vj-qcard" ${!done && qn < 6 ? 'open' : ''}><summary><h2>Упитник</h2><span class="vj-chip ${qn === 6 ? 'ok' : qn ? 'acc' : ''}">${qn === 6 ? '✓ попуњено' : qn + '/6'}</span></summary>${qForm(s, D)}</details>
     ${parts.length ? `<div class="vj-exlist-h"><h2>Вјежбе</h2><span class="vj-muted vj-small">✓ = цијела вјежба урађена · додир на назив = серије</span></div>` : ''}
     ${parts.map((p) => {
       const nd = p.sets.filter((x) => x.done).length, all = p.sets.length > 0 && nd === p.sets.length;
       const open = st.openEx.has(p.id);
       return `<section class="vj-card vj-ex ${all ? 'done' : ''} ${open ? 'open' : ''}" data-ex="${esc(p.id)}">
-      <div class="vj-exrow"><button type="button" class="vj-excheck" data-exdone="${esc(p.id)}" aria-pressed="${all}" aria-label="Цијела вјежба урађена">${all ? (fun ? nutSvg(true, 30) : '✓') : ''}</button>
+      <div class="vj-exrow"><a class="vj-how" href="${esc(howTo(p.ex).url)}" target="_blank" rel="noopener" aria-label="Како се изводи (видео)">▶</a>
         <button type="button" class="vj-exmain" data-extoggle="${esc(p.id)}" aria-expanded="${open}"><b>${esc(p.ex.name)}</b><span><span class="vj-exsum">${esc(exSummary(p))}</span> · <span class="vj-excount">${nd}/${p.sets.length}</span></span></button>
-        <a class="vj-how" href="${esc(howTo(p.ex).url)}" target="_blank" rel="noopener" aria-label="Како се изводи (видео)">▶</a></div>
+        <div class="vj-exdonebox"><button type="button" class="vj-excheck" data-exdone="${esc(p.id)}" aria-pressed="${all}" aria-label="Цијела вјежба урађена">✓</button>${fun ? `<span class="vj-exnut">${nutSvg(true, 24)}</span>` : ''}</div></div>
       <div class="vj-exbody">${p.note ? `<p class="vj-note">${esc(p.note)}</p>` : ''}${p.sets.map((x, i) => setRow(p, x, i, false, restOf(p, x))).join('')}
       <details class="vj-exnote" ${exNotes[p.id] ? 'open' : ''}><summary>💬 ${exNotes[p.id] ? 'Моја биљешка за тренера' : 'Напиши тренеру нешто о овој вјежби'}</summary><textarea data-exnote="${esc(p.id)}" rows="2" maxlength="500" placeholder="нпр. осјетила сам кољено, било је лагано, нисам знала технику…">${esc(exNotes[p.id] || '')}</textarea></details></div></section>`;
     }).join('') || '<p class="vj-card">Тренинг још нема вјежби.</p>'}
@@ -551,7 +563,9 @@ async function render() {
   if (st.phase === 'login' || st.phase === 'relogin') { app.innerHTML = loginView(st.phase === 'relogin'); bindLogin(); return; }
   if (st.phase === 'code') { app.innerHTML = codeView(); bindCode(); return; }
   if (st.phase !== 'home') { app.innerHTML = '<div class="vj-wrap"><p class="vj-muted">Учитавам…</p></div>'; return; }
+  if (!h.startsWith('#/t/') && timer.mode === 'offer') timer.stop();
   if (h.startsWith('#/hrana')) return renderFood(h);
+  if (h === '#/muzika') return renderMusic(h);
   const m = h.match(/^#\/t\/(.+)$/), prof = h === '#/profil';
   const y = (m || prof) && st.view === h ? scrollY : 0;
   app.innerHTML = m ? await sessionView(decodeURIComponent(m[1])) : prof ? await profileView() : await homeView();
@@ -629,6 +643,7 @@ function bindSession(sid) {
   const showVals = (id, ch) => { for (const [f, v] of Object.entries(ch)) { const inp = root.querySelector(`input[data-set="${id}"][data-f="${f}"]`); if (inp && v !== null && v !== undefined && !inp.value) inp.value = f === 'durationSec' ? mmss(v) : fmtNum(v); } };
   markSeen(sid);
   bindQ(root);
+  if (st.mus) st.mus.bindMini(root);
   // ред вјежбе: бројач, квачица, „урађено“
   const updEx = (sec) => {
     if (!sec) return;
@@ -636,8 +651,9 @@ function bindSession(sid) {
     const was = sec.classList.contains('done');
     sec.classList.toggle('done', all);
     sec.querySelector('.vj-excount').textContent = `${nd}/${rows.length}`;
-    const c = sec.querySelector('[data-exdone]'); c.setAttribute('aria-pressed', all); c.innerHTML = all ? (fun ? nutSvg(true, 30) : '✓') : '';
-    if (all && !was && fun) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    const c = sec.querySelector('[data-exdone]'); c.setAttribute('aria-pressed', all);
+    const nut = sec.querySelector('.vj-exnut');
+    if (all && !was) for (const x of [c, nut]) if (x) { x.classList.remove('pop'); void x.offsetWidth; x.classList.add('pop'); }
   };
   const markRow = (id, on, quiet = false) => {
     const row = root.querySelector(`[data-row="${id}"]`); if (!row) return;
@@ -649,7 +665,7 @@ function bindSession(sid) {
     if (on && !was && !quiet) {
       if (fun) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
       const rest = Number(row.dataset.rest);
-      if (rest > 0 && timer.mode !== 'watch') timer.rest(rest);
+      if (rest > 0) timer.offer(rest);
     }
   };
   // штоперица уз серију (вјежбе на вријеме и кардио): Стоп упише трајање и означи серију
@@ -684,7 +700,7 @@ function bindSession(sid) {
     const next = [...root.querySelectorAll('.vj-ex')].find((x) => !x.classList.contains('done'));
     const rest = Number(rows[rows.length - 1]?.dataset.rest || 0);
     if (next) { setOpen(next, true); next.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    if (next && rest > 0 && timer.mode !== 'watch') timer.rest(rest);
+    if (next && rest > 0) timer.offer(rest);
   }));
   root.addEventListener('pointerdown', unlockAudio, { once: true });
   // биљешка по вјежби → у тренинг (clientExNotes), стиже тренеру

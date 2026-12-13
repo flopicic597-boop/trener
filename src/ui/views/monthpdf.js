@@ -14,16 +14,15 @@ const MON_SHORT = ['јан', 'феб', 'мар', 'апр', 'мај', 'јун', '
 const label = (m) => `${MON_GEN[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}.`;
 const st = { comment: {}, pick: {}, on: {} };
 
-/** боја зоне по напретку: тамније = већи раст снаге у односу на прошли мјесец */
-export const LEVELS = [[10, '#9a3412', '10 % и више'], [5, '#e07a3f', '5–9 %'], [0.5, '#f7c9a1', '1–4 %']];
-const NEUTRAL = ['#d6cfc7', '#f1ede8']; // рађено без раста · без рада
+/** боја зоне по раду: тамније = већи удио зоне у серијама мјесеца (раст снаге пише уз зону) */
+export const LEVELS = [[15, '#9a3412', '15 % рада и више'], [8, '#e07a3f', '8–14 %'], [0, '#f7c9a1', '1–7 %']];
+const NONE = '#f1ede8'; // зона без рада
 const CHART = ['#c2410c', '#b08442'];
 const DAY = ['нед', 'пон', 'уто', 'сри', 'чет', 'пет', 'суб'];
 const dayName = (d) => DAY[new Date(d + 'T12:00').getDay()];
 export function zoneColor(g) {
-  if (!g || !g.work) return NEUTRAL[1];
-  const p = g.monthPct;
-  if (p === null || p === undefined || p < 0.5) return NEUTRAL[0];
+  if (!g || !g.work) return NONE;
+  const p = g.sharePct ?? 0;
   return (LEVELS.find(([min]) => p >= min) || LEVELS[LEVELS.length - 1])[1];
 }
 
@@ -158,7 +157,7 @@ export async function render(main, [clientId, month]) {
           ${self.length ? self.map(([k, l, words]) => { const v = R.avg[k]; return `<div class="mp-feel"><div><span>${l}</span><em>${words[Math.min(4, Math.max(0, Math.round(v) - 1))]}</em></div><p>${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= Math.round(v) ? 'on' : ''}"></i>`).join('')}</p></div>`; }).join('') : '<p class="mp-note">Упитник није попуњаван.</p>'}
           ${R.avg.sleep ? `<p class="mp-note">Сан просјечно <b>${fmtNum(R.avg.sleep, 1)} h</b></p>` : ''}</section>
       </div>
-      <section class="mp-card"><div class="mp-fh"><h2>Напредак по зонама</h2><div class="mp-legend">${LEVELS.map(([, col, t]) => `<span><i style="background:${col}"></i>${t}</span>`).join('')}<span><i style="background:${NEUTRAL[0]}"></i>рађено</span><span><i style="background:${NEUTRAL[1]}"></i>без рада</span></div></div>
+      <section class="mp-card"><div class="mp-fh"><h2>Рад и напредак по зонама</h2><div class="mp-legend">${LEVELS.map(([, col, t]) => `<span><i style="background:${col}"></i>${t}</span>`).join('')}<span><i style="background:${NONE}"></i>без рада</span></div></div>
         <div class="mp-fig" id="mpfig"><p class="mp-note">Учитавам 3Д модел…</p></div></section>
       <div class="mp-two">
         <section class="mp-card"><h2>Нови лични рекорди</h2>

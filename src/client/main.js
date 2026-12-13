@@ -12,9 +12,9 @@ import Dexie from 'dexie';
 import { registerSW } from 'virtual:pwa-register';
 import { esc, fmtNum, parseNum, parseDuration, today, addDays, fmtDateLong, fmtDateTime, nowIso, sortBy } from '../lib/util.js';
 import { deriveKey, verifyCheck, randomSalt } from '../sync/crypto.js';
-import { createClientShare, shareBackend, normCode } from '../sync/share.js';
+import { createClientShare, shareBackend, normCode, isCheckinId } from '../sync/share.js';
 import { howTo } from '../domain/howto.js';
-import { countNuts, nutTotals } from '../domain/nuts.js';
+import { countNuts, nutTotals, nutPoints, squirrelLevel, goalProgress, SQ_ITEMS, BIG_NUT } from '../domain/nuts.js';
 import { createTimer, collectNuts, nutSvg, squirrelSvg, unlockAudio } from './extras.js';
 
 const ENV_URL = import.meta.env?.VITE_SUPABASE_URL || '';
@@ -32,19 +32,22 @@ const store = {
 };
 const meta = { get: async (k) => (await ldb.meta.get(k))?.value ?? null, set: (k, v) => ldb.meta.put({ key: k, value: v }), del: (k) => ldb.meta.delete(k) };
 
-const st = { sb: null, share: null, phase: 'boot', syncing: false, error: null, last: null, timer: null, debounce: null, view: null };
+const st = { sb: null, share: null, phase: 'boot', syncing: false, error: null, last: null, timer: null, debounce: null, view: null, openEx: new Set(), openSid: null };
 const app = document.getElementById('vj');
 const timer = createTimer();
 
 /* „Вјеверица“ (тренер укључује у профилу клијента): роза тема и љешници */
 let fun = false;
-function applyTheme(on) {
+let decoKey = '';
+function applyTheme(on, items = []) {
   on = !!on;
-  if (document.body.dataset.themed && fun === on) return;
-  fun = on; document.body.dataset.themed = '1';
+  const k = on + items.join();
+  if (document.body.dataset.themed && decoKey === k) return;
+  fun = on; decoKey = k; document.body.dataset.themed = '1';
   document.body.classList.toggle('vj-pink', on);
   let deco = document.getElementById('vj-deco');
-  if (on && !deco) { deco = document.createElement('div'); deco.id = 'vj-deco'; deco.className = 'vj-deco'; deco.innerHTML = squirrelSvg('vj-deco-sq'); document.body.prepend(deco); }
+  if (on && !deco) { deco = document.createElement('div'); deco.id = 'vj-deco'; deco.className = 'vj-deco'; document.body.prepend(deco); }
+  if (on) deco.innerHTML = squirrelSvg('vj-deco-sq', items);
   if (!on && deco) deco.remove();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', on ? '#fbd3e2' : '#060a13');
 }
@@ -165,8 +168,12 @@ function codeView() {
 async function loadAll() {
   const rows = (await store.all()).filter((r) => !r.rec.deleted);
   const by = (t) => rows.filter((r) => r.tbl === t).map((r) => r.rec);
-  applyTheme(by('clients')[0]?.vjFun);
-  return { client: by('clients')[0] || null, ex: new Map(by('exercises').map((e) => [e.id, e])), sessions: by('sessions'), ses: by('sessionExercises'), sets: by('sets') };
+  const allS = by('sessions'), client = by('clients')[0] || null;
+  const sessions = allS.filter((s) => !isCheckinId(s.id));
+  // бодови: локално (и још непослато) или тренеров збир свих тренинга (и старијих од 120 дана)
+  const points = Math.max(nutPoints(nutTotals(sessions)), Number(client?.vjPts) || 0), level = squirrelLevel(points);
+  applyTheme(client?.vjFun, level.have);
+  return { client, ex: new Map(by('exercises').map((e) => [e.id, e])), sessions, checkins: allS.filter((s) => isCheckinId(s.id)), weights: by('weights'), ses: by('sessionExercises'), sets: by('sets'), points, level };
 }
 function sessionParts(D, sid) {
   const exs = sortBy(D.ses.filter((e) => e.sessionId === sid), 'position');
@@ -208,13 +215,117 @@ function statsCard(D, seen) {
   </div>`;
 }
 
+/* ---------------- вјеверица: остава, ствари, награда ---------------- */
+function stashCard(D, nt) {
+  const L = D.level, g = goalProgress(D.client?.vjGoal, D.points);
+  return `<a class="vj-card vj-stash" href="#/profil">${squirrelSvg('vj-sq-mini', L.have)}<div class="grow"><div class="vj-kicker">Моја остава</div>
+      <div class="vj-stash-n"><span>${nutSvg(false, 26)}<b>${nt.s}</b></span><span>${nutSvg(true, 30)}<b>${nt.b}</b></span><span class="vj-pts">${D.points} бод.</span></div>
+      <span class="vj-muted vj-small">${L.next ? `Још ${L.left} до: <b>${L.next.name}</b> 🎁` : 'Вјеверица има све! 👑'}</span>
+      ${g ? `<div class="vj-goal-mini ${g.won ? 'won' : ''}"><span>${g.won ? '🎉 Освојила си: ' : '🎁 '}<b>${esc(g.text)}</b></span><div class="vj-bar"><i style="width:${g.pct}%"></i></div></div>` : ''}</div></a>`;
+}
+
+/* ---------------- профил ---------------- */
+function sparkline(pts) {
+  if (pts.length < 2) return '';
+  const W = 320, H = 90, P = 8, xs = pts.map((_, i) => P + (i * (W - 2 * P)) / (pts.length - 1));
+  const min = Math.min(...pts.map((p) => p.kg)), max = Math.max(...pts.map((p) => p.kg)), span = Math.max(max - min, 1);
+  const ys = pts.map((p) => H - P - ((p.kg - min) / span) * (H - 2 * P - 14));
+  const d = xs.map((x, i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + ys[i].toFixed(1)).join(' ');
+  return `<svg class="vj-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Кретање тежине">
+    <path d="${d} L${xs[xs.length - 1]} ${H} L${xs[0]} ${H} Z" fill="var(--accent-soft)"/><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    ${xs.map((x, i) => `<circle cx="${x}" cy="${ys[i]}" r="3.5" fill="var(--surface-solid)" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>`).join('')}</svg>
+    <div class="vj-spark-lbl"><span>${esc(fmtShort(pts[0].date))}</span><span>${fmtNum(min)}–${fmtNum(max)} kg</span><span>${esc(fmtShort(pts[pts.length - 1].date))}</span></div>`;
+}
+const fmtShort = (d) => { const [y, m, dd] = d.split('-'); return `${Number(dd)}.${Number(m)}.${y.slice(2)}.`; };
+
+async function profileView() {
+  const D = await loadAll(), t = today(), c = D.client || {};
+  const ws = weightSeries(D), last = ws[ws.length - 1] || null, prev = ws[ws.length - 2] || null;
+  const todayW = ws.find((w) => w.date === t)?.kg ?? null;
+  const done = D.sessions.filter((s) => s.status === 'done');
+  const doneSets = D.sets.filter((x) => x.done && done.some((s) => s.id === x.sessionId)).length;
+  const month = done.filter((s) => s.date.slice(0, 7) === t.slice(0, 7)).length;
+  const moods = done.filter((s) => s.mood && s.date >= addDays(t, -30)).map((s) => s.mood);
+  const avgMood = moods.length ? Math.round(moods.reduce((a, b) => a + b, 0) / moods.length) : null;
+  const L = D.level, g = goalProgress(c.vjGoal, D.points), won = Array.isArray(c.vjDone) ? c.vjDone.slice(-10).reverse() : [];
+  const nt = nutTotals(D.sessions);
+  return `<div class="vj-wrap vj-profile">
+    <a href="#/" class="vj-back">‹ Тренинзи</a>
+    <header class="vj-prof-head">${fun ? squirrelSvg('vj-prof-sq', L.have) : `<span class="vj-prof-ini">${esc((c.firstName || '?').slice(0, 1))}</span>`}
+      <div><div class="vj-kicker">Мој профил</div><h1>${esc(c.firstName || 'Профил')}</h1>${fun ? `<span class="vj-muted">${D.points} бодова · ${L.have.length}/${SQ_ITEMS.length} ствари</span>` : ''}</div></header>
+
+    <section class="vj-card vj-weight"><h2>Тјелесна тежина</h2>
+      <div class="vj-w-now"><b>${last ? fmtNum(last.kg) : '—'}</b><span>kg</span>${last && prev ? `<em class="${last.kg - prev.kg > 0 ? 'up' : last.kg - prev.kg < 0 ? 'down' : ''}">${last.kg - prev.kg > 0 ? '▲ +' : last.kg - prev.kg < 0 ? '▼ ' : ''}${fmtNum(Math.round((last.kg - prev.kg) * 10) / 10)} kg</em>` : ''}</div>
+      <p class="vj-muted vj-small">${last ? 'Посљедње: ' + esc(fmtDateLong(last.date)) : 'Још нема уноса.'}</p>
+      ${sparkline(ws.slice(-20))}
+      <div class="vj-w-form"><label class="vj-f"><span>Тежина данас (kg)</span><div class="vj-step"><button type="button" class="vj-pm" data-wpm="-0.1" aria-label="мање">−</button><input id="w-in" inputmode="decimal" value="${todayW === null ? '' : fmtNum(todayW)}" placeholder="${last ? fmtNum(last.kg) : 'нпр. 62,5'}" autocomplete="off"><button type="button" class="vj-pm" data-wpm="0.1" aria-label="више">+</button></div></label>
+        <button type="button" class="vj-btn primary" id="w-save">Сачувај</button></div>
+      <p class="vj-muted vj-small">Тежина стиже тренеру у твоја мјерења.</p></section>
+
+    <section class="vj-card vj-stats vj-pstats">
+      <div class="vj-stat"><b>${done.length}</b><span>тренинга</span></div>
+      <div class="vj-stat"><b>${doneSets}</b><span>серија</span></div>
+      <div class="vj-stat"><b>${month}</b><span>овај мјесец</span></div>
+      ${avgMood ? `<div class="vj-stat wide"><span>Расположење (30 дана): <b>${MOODS[avgMood - 1][1]} ${MOODS[avgMood - 1][2]}</b></span></div>` : ''}</section>
+
+    ${fun ? `<section class="vj-card vj-sqcard"><h2>Моја вјеверица</h2>
+      <div class="vj-sq-big">${squirrelSvg('vj-sq-lg', L.have)}</div>
+      <div class="vj-stash-n center"><span>${nutSvg(false, 26)}<b>${nt.s}</b></span><span>${nutSvg(true, 30)}<b>${nt.b}</b></span><span class="vj-pts">= ${D.points} бодова</span></div>
+      <p class="vj-muted vj-small center">Мали љешник = 1 бод, велики = ${BIG_NUT} бодова.</p>
+      ${L.next ? `<div class="vj-next"><span>Сљедеће: <b>${L.next.name}</b> — још ${L.left} бод.</span><div class="vj-bar"><i style="width:${Math.round((1 - L.left / (L.next.at - (SQ_ITEMS[SQ_ITEMS.indexOf(L.next) - 1]?.at || 0))) * 100)}%"></i></div></div>` : '<p class="center"><b>Вјеверица има све! 👑</b></p>'}
+      <ul class="vj-items">${SQ_ITEMS.map((x) => `<li class="${D.points >= x.at ? 'on' : ''}"><span>${D.points >= x.at ? '✓' : '🔒'}</span>${x.name}<small>${x.at}</small></li>`).join('')}</ul></section>
+
+    <section class="vj-card vj-goalcard"><h2>Награда</h2>
+      ${g ? `<div class="vj-goal ${g.won ? 'won' : ''}"><div class="vj-goal-t">${g.won ? '🎉 Освојила си!' : '🎁 За ' + g.n + ' бодова:'}</div><b>${esc(g.text)}</b>
+        <div class="vj-bar big"><i style="width:${g.pct}%"></i></div><span class="vj-muted vj-small">${g.won ? 'Јави тренеру да ти уручи награду 💝' : `${g.got} / ${g.n} · још ${g.left}`}</span></div>`
+        : '<p class="vj-muted vj-small">Тренер још није поставио награду. 🤫</p>'}
+      ${won.length ? `<h3 class="vj-sub">Освојене награде</h3><ul class="vj-won">${won.map((w) => `<li>🏆 ${esc(w.text)}<small>${w.at ? esc(fmtShort(String(w.at).slice(0, 10))) : ''}</small></li>`).join('')}</ul>` : ''}</section>` : ''}
+
+    <section class="vj-card"><h2>Апликација</h2><div id="vj-sync" class="vj-sync"></div>
+      <button type="button" class="vj-btn ghost" id="logout">Одјава са овог телефона</button></section>
+  </div>`;
+}
+function bindProfile() {
+  const inp = app.querySelector('#w-in');
+  app.querySelectorAll('[data-wpm]').forEach((b) => (b.onclick = () => {
+    const base = parseNum(inp.value) ?? parseNum(inp.placeholder.replace(/[^\d,.]/g, '')) ?? 60;
+    inp.value = fmtNum(Math.max(20, Math.round((base + Number(b.dataset.wpm)) * 10) / 10));
+  }));
+  app.querySelector('#w-save').onclick = async () => {
+    const v = parseNum(inp.value);
+    if (v === null || Number.isNaN(v) || v < 20 || v > 400) { toast('Упиши тежину (број од 20 до 400 kg).', true); inp.focus(); return; }
+    await (await engine()).checkin(today(), Math.round(v * 10) / 10);
+    later(); toast('Сачувано — тежина стиже тренеру. ✓');
+    render();
+  };
+  app.querySelector('#logout').onclick = logout;
+}
+async function logout() {
+  const pend = (await store.dirty()).length;
+  const ok = confirm(pend ? `Одјава? ${pend} измјена још није послато тренеру и биће изгубљено.` : 'Одјава са овог телефона? Тренинзи ће се поново преузети при сљедећој пријави.');
+  if (!ok) return;
+  clearInterval(st.timer); st.timer = null;
+  try { if (!DEMO) await (await supa()).auth.signOut(); } catch { /* */ }
+  await ldb.recs.clear(); await ldb.meta.clear();
+  st.share = null; st.phase = DEMO ? 'home' : 'login'; location.hash = '#/';
+  if (DEMO) return bootDemo();
+  render();
+}
+
 /* ---------------- упитник (као код тренера): маса, расположење, сан, бол, енергија, стрес ---------------- */
 const MOODS = [[1, '😣', 'Веома лоше'], [2, '🙁', 'Лоше'], [3, '😐', 'Осредње'], [4, '🙂', 'Добро'], [5, '😄', 'Одлично']];
+function weightSeries(D) {
+  const m = new Map();
+  for (const w of D.weights || []) if (typeof w.kg === 'number') m.set(w.date, w.kg);
+  for (const s of D.sessions) if (typeof s.bodyWeightKg === 'number') m.set(s.date, s.bodyWeightKg);
+  for (const c of D.checkins || []) if (typeof c.bodyWeightKg === 'number') m.set(c.date, c.bodyWeightKg); else if (c.bodyWeightKg === null) m.delete(c.date);
+  return [...m.entries()].map(([date, kg]) => ({ date, kg })).sort((a, b) => a.date.localeCompare(b.date));
+}
 function lastWeight(D, before) {
-  return D.sessions.filter((s) => s.bodyWeightKg && s.date <= before).sort((a, b) => b.date.localeCompare(a.date))[0]?.bodyWeightKg ?? null;
+  return weightSeries(D).filter((w) => w.date <= before).pop()?.kg ?? null;
 }
 function qForm(s, D) {
-  const prevW = lastWeight({ sessions: D.sessions.filter((x) => x.id !== s.id) }, s.date);
+  const prevW = lastWeight(D, addDays(s.date, -1));
   const r5 = (k, l, lo, hi) => `<div class="vj-rate"><span>${l}<small>1 = ${lo} · 5 = ${hi}</small></span><div>${[1, 2, 3, 4, 5].map((v) => `<button type="button" class="${s[k] === v ? 'on' : ''}" data-q="${k}" data-v="${v}" aria-pressed="${s[k] === v}">${v}</button>`).join('')}</div></div>`;
   const num = (k, l, val, ph, step) => `<label class="vj-f"><span>${l}</span><div class="vj-step"><button type="button" class="vj-pm" data-qpm="${-step}" data-qk="${k}" aria-label="мање">−</button><input data-qn="${k}" inputmode="decimal" value="${val === null || val === undefined ? '' : fmtNum(val)}" placeholder="${esc(ph)}" autocomplete="off"><button type="button" class="vj-pm" data-qpm="${step}" data-qk="${k}" aria-label="више">+</button></div></label>`;
   return `<div class="vj-q" data-qs="${esc(s.id)}">
@@ -284,13 +395,11 @@ async function homeView() {
   const nt = fun ? nutTotals(D.sessions) : null;
   const seen = await seenIds(D);
   return `<div class="vj-wrap">
-    <header class="vj-head"><div><div class="vj-kicker">Мој тренинг</div><h1>${D.client ? 'Здраво, ' + esc(D.client.firstName) : 'Тренинзи'}</h1></div><button class="vj-icon" id="menu" aria-label="Мени">⋯</button></header>
+    <header class="vj-head"><div><div class="vj-kicker">Мој тренинг</div><h1>${D.client ? 'Здраво, ' + esc(D.client.firstName) : 'Тренинзи'}</h1></div><a class="vj-avatar" href="#/profil" aria-label="Мој профил">${fun ? squirrelSvg('vj-av-sq', D.level.have) : esc((D.client?.firstName || '?').slice(0, 1))}</a></header>
     ${r ? `<a class="vj-card vj-remind ${r.cls}" href="${r.href}"><span class="vj-r-ico" aria-hidden="true">${r.icon}</span><div><b>${esc(r.title)}</b>${r.sub ? `<span>${esc(r.sub)}</span>` : ''}</div></a>` : ''}
     ${statsCard(D, seen)}
     ${qHome(D)}
-    ${nt ? `<div class="vj-card vj-stash">${squirrelSvg('vj-sq-mini')}<div><div class="vj-kicker">Моја остава</div>
-      <div class="vj-stash-n"><span>${nutSvg(false, 26)}<b>${nt.s}</b></span><span>${nutSvg(true, 30)}<b>${nt.b}</b></span></div>
-      <span class="vj-muted vj-small">${nt.sessions ? `из ${nt.sessions} ${nt.sessions === 1 ? 'тренинга' : 'тренинга'} · мали = серија, велики = цио тренинг` : 'Сваки урађена серија доноси љешник 🌰'}</span></div></div>` : ''}
+    ${nt ? stashCard(D, nt) : ''}
     <div id="vj-sync" class="vj-sync"></div>
     ${sec('Данас', todayL, 'Данас нема заказаног тренинга.')}
     ${open.length ? sec('Није потврђено', open, '') : ''}
@@ -335,6 +444,17 @@ function planText(ex, x, cardio) {
 }
 const field = (id, f, label, val, ph, mode = 'decimal', step = null) => `<label class="vj-f"><span>${label}</span><div class="vj-step">${step ? `<button type="button" class="vj-pm" data-pm="-${step}" data-set="${id}" data-f="${f}" aria-label="мање">−</button>` : ''}<input data-set="${id}" data-f="${f}" inputmode="${mode}" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off">${step ? `<button type="button" class="vj-pm" data-pm="${step}" data-set="${id}" data-f="${f}" aria-label="више">+</button>` : ''}</div></label>`;
 
+function exSummary(p) {
+  const ex = p.ex, x = p.sets[0];
+  if (!x) return 'без серија';
+  const n = p.sets.length, same = (f) => p.sets.every((s) => s[f] === x[f]);
+  if (ex.category === 'Кардио') return planText(ex, x, true) || n + ' сер.';
+  if (ex.type === 'time') return `${n} × ${x.planDurationSec ? mmss(x.planDurationSec) : '—'}${x.planWeightKg ? ' · ' + fmtNum(x.planWeightKg) + ' kg' : ''}`;
+  const reps = same('planReps') ? (x.planReps ?? '—') : p.sets.map((s) => s.planReps ?? '—').join('/');
+  const kgs = p.sets.map((s) => s.planWeightKg || 0);
+  const kg = same('planWeightKg') ? (x.planWeightKg ? fmtNum(x.planWeightKg) + ' kg' : '') : 'до ' + fmtNum(Math.max(...kgs)) + ' kg';
+  return `${n} × ${reps}${kg ? ' · ' + kg : ''}`;
+}
 const checkTxt = (on, i) => (on ? (fun ? nutSvg(false, 30) : '✓') : String(i + 1));
 function setRow(p, x, i, locked, rest = 0) {
   const ex = p.ex, cardio = ex.category === 'Кардио';
@@ -355,6 +475,8 @@ async function sessionView(id) {
   const s = D.sessions.find((x) => x.id === id);
   if (!s) return `<div class="vj-wrap"><a href="#/" class="vj-back">‹ Назад</a><p class="vj-card">Тренинг није пронађен (можда га је тренер обрисао).</p></div>`;
   const parts = sessionParts(D, id), done = s.status === 'done';
+  // отворена је само вјежба на којој је (прва неурађена); остале су у једном реду
+  if (st.openSid !== id) { st.openSid = id; st.openEx = new Set(); const first = parts.find((p) => p.sets.some((x) => !x.done)); if (first) st.openEx.add(first.id); }
   const all = parts.flatMap((p) => p.sets.map((x) => ({ p, x })));
   const nDone = all.filter((a) => a.x.done).length;
   const exNotes = s.clientExNotes || {};
@@ -367,8 +489,17 @@ async function sessionView(id) {
       <div class="vj-headr">${fun ? `<span class="vj-nutcount" id="nutc" title="Сакупљени љешници">${nutSvg(false, 24)}<b>${nDone}</b>/${all.length}</span>` : ''}<button type="button" class="vj-icon" id="freesw" aria-label="Штоперица" title="Штоперица">⏱</button></div></header>
     ${done ? `<div class="vj-card vj-donebar">✓ Урађено${s.clientDoneAt ? ' · потврђено ' + esc(fmtDateTime(s.clientDoneAt)) : ''}${fun && s.clientNuts ? ` · сакупљено ${s.clientNuts.s} 🌰${s.clientNuts.b ? ' + велики' : ''}` : ''}. Вриједности и даље можете исправити.</div>` : '<p class="vj-muted vj-tip">Упишите шта сте стварно урадили ако се разликује од плана (празно = по плану). Додирните број серије кад је урађена — одмор креће сам.</p>'}
     <details class="vj-card vj-qcard" ${!done && qn < 6 ? 'open' : ''}><summary><h2>Упитник</h2><span class="vj-chip ${qn === 6 ? 'ok' : qn ? 'acc' : ''}">${qn === 6 ? '✓ попуњено' : qn + '/6'}</span></summary>${qForm(s, D)}</details>
-    ${parts.map((p) => `<section class="vj-card vj-ex"><div class="vj-ex-head"><h2>${esc(p.ex.name)}</h2><a class="vj-how" href="${esc(howTo(p.ex).url)}" target="_blank" rel="noopener">▶ Како се изводи</a></div>${p.note ? `<p class="vj-note">${esc(p.note)}</p>` : ''}${p.sets.map((x, i) => setRow(p, x, i, false, restOf(p, x))).join('')}
-      <details class="vj-exnote" ${exNotes[p.id] ? 'open' : ''}><summary>💬 ${exNotes[p.id] ? 'Моја биљешка за тренера' : 'Напиши тренеру нешто о овој вјежби'}</summary><textarea data-exnote="${esc(p.id)}" rows="2" maxlength="500" placeholder="нпр. осјетила сам кољено, било је лагано, нисам знала технику…">${esc(exNotes[p.id] || '')}</textarea></details></section>`).join('') || '<p class="vj-card">Тренинг још нема вјежби.</p>'}
+    ${parts.length ? `<div class="vj-exlist-h"><h2>Вјежбе</h2><span class="vj-muted vj-small">✓ = цијела вјежба урађена · додир на назив = серије</span></div>` : ''}
+    ${parts.map((p) => {
+      const nd = p.sets.filter((x) => x.done).length, all = p.sets.length > 0 && nd === p.sets.length;
+      const open = st.openEx.has(p.id);
+      return `<section class="vj-card vj-ex ${all ? 'done' : ''} ${open ? 'open' : ''}" data-ex="${esc(p.id)}">
+      <div class="vj-exrow"><button type="button" class="vj-excheck" data-exdone="${esc(p.id)}" aria-pressed="${all}" aria-label="Цијела вјежба урађена">${all ? (fun ? nutSvg(true, 30) : '✓') : ''}</button>
+        <button type="button" class="vj-exmain" data-extoggle="${esc(p.id)}" aria-expanded="${open}"><b>${esc(p.ex.name)}</b><span><span class="vj-exsum">${esc(exSummary(p))}</span> · <span class="vj-excount">${nd}/${p.sets.length}</span></span></button>
+        <a class="vj-how" href="${esc(howTo(p.ex).url)}" target="_blank" rel="noopener" aria-label="Како се изводи (видео)">▶</a></div>
+      <div class="vj-exbody">${p.note ? `<p class="vj-note">${esc(p.note)}</p>` : ''}${p.sets.map((x, i) => setRow(p, x, i, false, restOf(p, x))).join('')}
+      <details class="vj-exnote" ${exNotes[p.id] ? 'open' : ''}><summary>💬 ${exNotes[p.id] ? 'Моја биљешка за тренера' : 'Напиши тренеру нешто о овој вјежби'}</summary><textarea data-exnote="${esc(p.id)}" rows="2" maxlength="500" placeholder="нпр. осјетила сам кољено, било је лагано, нисам знала технику…">${esc(exNotes[p.id] || '')}</textarea></details></div></section>`;
+    }).join('') || '<p class="vj-card">Тренинг још нема вјежби.</p>'}
     <section class="vj-card vj-feel"><h2>На крају <span class="vj-muted">(необавезно)</span></h2>
       <label class="vj-f wide"><span>Порука тренеру</span><textarea id="cnote" rows="2" maxlength="2000" placeholder="нпр. лијево раме ме мало болило код потиска">${esc(s.clientNote || '')}</textarea></label></section>
     <div class="vj-bottom">${done ? '<button class="vj-btn ghost" id="undo">Поништи потврду</button>' : '<button class="vj-btn primary big" id="confirm">Потврди тренинг</button>'}</div>
@@ -382,12 +513,12 @@ async function render() {
   if (st.phase === 'login' || st.phase === 'relogin') { app.innerHTML = loginView(st.phase === 'relogin'); bindLogin(); return; }
   if (st.phase === 'code') { app.innerHTML = codeView(); bindCode(); return; }
   if (st.phase !== 'home') { app.innerHTML = '<div class="vj-wrap"><p class="vj-muted">Учитавам…</p></div>'; return; }
-  const m = h.match(/^#\/t\/(.+)$/);
-  const y = m && st.view === h ? scrollY : 0;
-  app.innerHTML = m ? await sessionView(decodeURIComponent(m[1])) : await homeView();
-  if (m && st.view === h) scrollTo(0, y); else scrollTo(0, 0);
+  const m = h.match(/^#\/t\/(.+)$/), prof = h === '#/profil';
+  const y = (m || prof) && st.view === h ? scrollY : 0;
+  app.innerHTML = m ? await sessionView(decodeURIComponent(m[1])) : prof ? await profileView() : await homeView();
+  if ((m || prof) && st.view === h) scrollTo(0, y); else scrollTo(0, 0);
   st.view = h;
-  if (m) { if (app.querySelector('.vj-session')) bindSession(decodeURIComponent(m[1])); } else bindHome();
+  if (m) { if (app.querySelector('.vj-session')) bindSession(decodeURIComponent(m[1])); } else if (prof) bindProfile(); else bindHome();
   paintSync();
 }
 
@@ -429,17 +560,6 @@ function bindCode() {
   };
 }
 function bindHome() {
-  app.querySelector('#menu').onclick = async () => {
-    const pend = (await store.dirty()).length;
-    const ok = confirm(pend ? `Одјава? ${pend} измјена још није послато тренеру и биће изгубљено.` : 'Одјава са овог телефона? Тренинзи ће се поново преузети при сљедећој пријави.');
-    if (!ok) return;
-    clearInterval(st.timer); st.timer = null;
-    try { if (!DEMO) await (await supa()).auth.signOut(); } catch { /* */ }
-    await ldb.recs.clear(); await ldb.meta.clear();
-    st.share = null; st.phase = DEMO ? 'home' : 'login'; location.hash = '#/';
-    if (DEMO) return bootDemo();
-    render();
-  };
   bindQ(app);
 }
 
@@ -469,13 +589,24 @@ function bindSession(sid) {
   const showVals = (id, ch) => { for (const [f, v] of Object.entries(ch)) { const inp = root.querySelector(`input[data-set="${id}"][data-f="${f}"]`); if (inp && v !== null && v !== undefined && !inp.value) inp.value = f === 'durationSec' ? mmss(v) : fmtNum(v); } };
   markSeen(sid);
   bindQ(root);
-  const markRow = (id, on) => {
+  // ред вјежбе: бројач, квачица, „урађено“
+  const updEx = (sec) => {
+    if (!sec) return;
+    const rows = sec.querySelectorAll('.vj-set'), nd = sec.querySelectorAll('.vj-set.on').length, all = rows.length > 0 && nd === rows.length;
+    const was = sec.classList.contains('done');
+    sec.classList.toggle('done', all);
+    sec.querySelector('.vj-excount').textContent = `${nd}/${rows.length}`;
+    const c = sec.querySelector('[data-exdone]'); c.setAttribute('aria-pressed', all); c.innerHTML = all ? (fun ? nutSvg(true, 30) : '✓') : '';
+    if (all && !was && fun) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+  };
+  const markRow = (id, on, quiet = false) => {
     const row = root.querySelector(`[data-row="${id}"]`); if (!row) return;
     const was = row.classList.contains('on');
     row.classList.toggle('on', on);
     const b = row.querySelector('[data-done]'); b.setAttribute('aria-pressed', on); b.innerHTML = checkTxt(on, Number(row.dataset.i));
     const nc = root.querySelector('#nutc b'); if (nc) nc.textContent = root.querySelectorAll('.vj-set.on').length;
-    if (on && !was) {
+    updEx(row.closest('.vj-ex'));
+    if (on && !was && !quiet) {
       if (fun) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
       const rest = Number(row.dataset.rest);
       if (rest > 0 && timer.mode !== 'watch') timer.rest(rest);
@@ -492,6 +623,29 @@ function bindSession(sid) {
     } });
   }));
   root.querySelector('#freesw').onclick = () => timer.watch({});
+  // ред вјежбе: додир на назив отвара/затвара серије
+  const setOpen = (sec, on) => { sec.classList.toggle('open', on); sec.querySelector('[data-extoggle]').setAttribute('aria-expanded', on); if (on) st.openEx.add(sec.dataset.ex); else st.openEx.delete(sec.dataset.ex); };
+  root.querySelectorAll('[data-extoggle]').forEach((b) => (b.onclick = () => { const sec = b.closest('.vj-ex'); setOpen(sec, !sec.classList.contains('open')); }));
+  // квачица у реду: цијела вјежба урађена (по плану) или поништено
+  root.querySelectorAll('[data-exdone]').forEach((b) => (b.onclick = async () => {
+    unlockAudio();
+    const sec = b.closest('.vj-ex'), rows = [...sec.querySelectorAll('.vj-set')];
+    const allOn = rows.length && rows.every((r) => r.classList.contains('on'));
+    if (allOn) {
+      for (const r of rows) { await edit('sets', r.dataset.row, { done: 0 }); markRow(r.dataset.row, false); }
+      setOpen(sec, true);
+      return;
+    }
+    for (const r of rows.filter((x) => !x.classList.contains('on'))) {
+      const ch = withPlan(await setRec(r.dataset.row), { done: 1 });
+      await edit('sets', r.dataset.row, ch); markRow(r.dataset.row, true, true); showVals(r.dataset.row, ch);
+    }
+    setOpen(sec, false);
+    const next = [...root.querySelectorAll('.vj-ex')].find((x) => !x.classList.contains('done'));
+    const rest = Number(rows[rows.length - 1]?.dataset.rest || 0);
+    if (next) { setOpen(next, true); next.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (next && rest > 0 && timer.mode !== 'watch') timer.rest(rest);
+  }));
   root.addEventListener('pointerdown', unlockAudio, { once: true });
   // биљешка по вјежби → у тренинг (clientExNotes), стиже тренеру
   root.querySelectorAll('[data-exnote]').forEach((ta) => (ta.onchange = async () => {
@@ -567,12 +721,13 @@ async function bootDemo() {
   const { encryptText } = await import('../sync/crypto.js');
   if (!(await store.all()).length) {
     const at = nowIso(), t = today();
-    const recs = [['clients', { id: 'c', firstName: 'Сања', vjFun: new URLSearchParams(location.search).get('proba') === 'vjeverica' ? 1 : 0 }],
+    const recs = [['clients', { id: 'c', firstName: 'Сања', vjFun: new URLSearchParams(location.search).get('proba') === 'vjeverica' ? 1 : 0, vjGoal: { text: 'Масажа 💆', n: 150, from: 0 }, vjDone: [{ text: 'Вечера у граду', n: 50, at: addDays(t, -20) }] }],
+      ['weights', { id: 'w1', date: addDays(t, -30), kg: 64.1 }], ['weights', { id: 'w2', date: addDays(t, -16), kg: 63.2 }],
       ['exercises', { id: 'ex-e3', name: 'Потисак са равне клупе', category: 'Груди', type: 'load' }], ['exercises', { id: 'ex-e5', name: 'Веслање са шипком', category: 'Леђа', type: 'load' }],
       ['exercises', { id: 'ex-e12', name: 'Планк', category: 'Кор', type: 'time' }], ['exercises', { id: 'ex-e16', name: 'Трака за трчање', category: 'Кардио', type: 'time' }],
       ['sessions', { id: 's1', clientId: 'c', date: t, time: '18:00', programName: 'Горњи дио А', status: 'planned' }],
       ['sessions', { id: 's2', clientId: 'c', date: addDays(t, 2), programName: 'Доњи дио', status: 'planned' }],
-      ['sessions', { id: 's0', clientId: 'c', date: addDays(t, -2), programName: 'Цијело тијело', status: 'done', clientDoneAt: at, bodyWeightKg: 62.4, mood: 4, clientNuts: { s: 1, b: 1 } }]];
+      ['sessions', { id: 's0', clientId: 'c', date: addDays(t, -2), programName: 'Цијело тијело', status: 'done', clientDoneAt: at, bodyWeightKg: 62.4, mood: 4, clientNuts: { s: 100, b: 1 } }]];
     const add = (sid, eid, pos, sets, note = '') => {
       const seId = sid + '-' + eid; recs.push(['sessionExercises', { id: seId, sessionId: sid, exerciseId: eid, position: pos, note }]);
       sets.forEach((p, i) => recs.push(['sets', { id: seId + '-' + i, sessionId: sid, sessionExerciseId: seId, exerciseId: eid, position: i, reps: null, weightKg: null, durationSec: null, distanceKm: null, avgHr: null, zone: null, done: 0, restSec: 90, ...p }]));

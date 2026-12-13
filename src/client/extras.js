@@ -12,20 +12,35 @@ export function nutSvg(big = false, size = 28) {
     ${husk}</svg>`;
 }
 
-export function squirrelSvg(cls = 'vj-squirrel') {
-  return `<svg class="${cls}" viewBox="0 0 200 200" aria-hidden="true">
+/** Вјеверица; items: ствари које је „зарадила“ ('scarf', 'hat', 'glasses', 'house', 'crown') */
+export function squirrelSvg(cls = 'vj-squirrel', items = []) {
+  const has = (k) => items.includes(k);
+  const house = has('house') ? `<g class="sq-house">
+      <rect x="16" y="44" width="13" height="156" rx="4" fill="#9a6a45"/><path d="M29 70q14-4 22-14" stroke="#9a6a45" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <ellipse cx="18" cy="22" rx="30" ry="22" fill="#9fcf7a" opacity=".9"/><ellipse cx="44" cy="30" rx="18" ry="14" fill="#86bf62" opacity=".9"/>
+      <path d="M2 46h42v-16l-21-16-21 16z" fill="#e7b77a"/><path d="M-1 32l24-20 24 20" stroke="#c0563f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <rect x="17" y="33" width="10" height="13" rx="5" fill="#7a4b2c"/></g>` : '';
+  const hat = has('hat') && !has('crown') ? `<path d="M52 66q1-28 28-30 27 2 29 28-28-9-57 2z" fill="#8b6fe0"/><path d="M51 66q29-10 58-2v8q-29-8-58 2z" fill="#b8a2f5"/><circle cx="80" cy="33" r="7" fill="#fff"/>` : '';
+  const crown = has('crown') ? `<path d="M60 54l3-20 9 10 8-16 8 16 9-10 3 20z" fill="#f5c542" stroke="#d99a1e" stroke-width="2" stroke-linejoin="round"/><circle cx="80" cy="47" r="3" fill="#e8457f"/><circle cx="67" cy="49" r="2" fill="#5bc0eb"/><circle cx="93" cy="49" r="2" fill="#5bc0eb"/>` : '';
+  const glasses = has('glasses') ? `<circle cx="72" cy="74" r="9.5" fill="rgba(255,255,255,.28)" stroke="#5a2a4a" stroke-width="2.6"/><path d="M81.5 72l14-4" stroke="#5a2a4a" stroke-width="2.6" stroke-linecap="round"/><path d="M62.5 73q-5 0-8 3" stroke="#5a2a4a" stroke-width="2.6" stroke-linecap="round" fill="none"/>` : '';
+  const scarf = has('scarf') ? `<path d="M56 103q26 13 50-1l3 10q-29 15-56 1z" fill="#e8457f"/><path d="M93 109l5 26 10-2-4-26z" fill="#d23a70"/><path d="M95 120l10-2M96 127l10-2" stroke="#ffd1e1" stroke-width="2"/>` : '';
+  return `<svg class="${cls}" viewBox="0 0 200 200" aria-hidden="true">${house}
     <path d="M118 176c40 2 70-22 70-58 0-26-16-38-30-46 10-8 14-22 6-36-8-15-30-18-42-6-14 13-8 33 6 38 12 4 22 16 20 34-2 24-22 40-44 46z" fill="#c9773d"/>
     <path d="M152 46c-6-8-18-8-24-2-7 8-3 19 6 22" stroke="#e7a06a" stroke-width="5" stroke-linecap="round" fill="none" opacity=".7"/>
     <ellipse cx="98" cy="138" rx="38" ry="44" fill="#d98a4a"/>
     <ellipse cx="88" cy="146" rx="22" ry="30" fill="#f7dcc0"/>
+    <path d="M88 62l9-27c5 7 9 16 9 27z" fill="#b8682f"/><path d="M93 56l5-15c3 4 5 9 5 15z" fill="#e9a3b8"/><path d="M97 35c0-5 3-8 6-9" stroke="#b8682f" stroke-width="3" stroke-linecap="round" fill="none"/>
     <circle cx="80" cy="80" r="29" fill="#d98a4a"/>
     <path d="M74 58l2-28c6 6 12 14 13 24z" fill="#c9773d"/><path d="M77 52l1-14c3 3 6 7 6 12z" fill="#f3b8c9"/>
     <path d="M76 30c-2-5 0-9 3-11" stroke="#c9773d" stroke-width="3" stroke-linecap="round" fill="none"/>
+    ${hat}${crown}
     <ellipse cx="60" cy="90" rx="14" ry="11" fill="#f7dcc0"/>
     <circle cx="48" cy="86" r="4" fill="#4a2a18"/>
     <circle cx="73" cy="74" r="5" fill="#2e1a10"/><circle cx="74.6" cy="72.4" r="1.7" fill="#fff"/>
+    ${glasses}
     <circle cx="82" cy="94" r="6" fill="#f59ab8" opacity=".55"/>
     <path d="M55 98c3 3 7 3 10 0" stroke="#4a2a18" stroke-width="2" stroke-linecap="round" fill="none"/>
+    ${scarf}
     <g transform="translate(46 104) scale(.9)">${nutSvg(false, 40).replace(/<svg[^>]*>|<\/svg>/g, '')}</g>
     <ellipse cx="60" cy="122" rx="9" ry="7" fill="#c9773d"/><ellipse cx="78" cy="124" rx="9" ry="7" fill="#c9773d"/>
     <ellipse cx="78" cy="181" rx="16" ry="7" fill="#c9773d"/><ellipse cx="114" cy="181" rx="16" ry="7" fill="#c9773d"/>

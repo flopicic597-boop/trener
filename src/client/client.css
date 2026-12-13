@@ -186,3 +186,70 @@ body.vj-pink::before{content:'';position:fixed;left:0;right:0;top:0;height:env(s
 .vj-deco{position:fixed;right:-18px;bottom:calc(env(safe-area-inset-bottom) - 6px);width:min(46vw,230px);z-index:-1;pointer-events:none;opacity:.30}
 .vj-deco svg{width:100%;height:auto;display:block}
 .vj-sq-mini{display:block}
+
+/* ---------------- профил, аватар ---------------- */
+.vj-avatar{flex:0 0 52px;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface);border:2px solid var(--accent);color:var(--accent);font:800 22px var(--f-display);text-decoration:none;overflow:hidden;box-shadow:var(--glow)}
+.vj-avatar svg{width:46px;height:46px;margin-top:4px}
+.vj-prof-head{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.vj-prof-head h1{margin:0}
+.vj-prof-sq{width:86px;height:86px;flex:0 0 86px;background:var(--surface);border-radius:50%;border:3px solid var(--accent);padding:4px}
+.vj-prof-ini{width:72px;height:72px;flex:0 0 72px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--grad);color:var(--accent-fg);font:800 32px var(--f-display)}
+.vj-weight .vj-w-now{display:flex;align-items:baseline;gap:6px;margin:4px 0 0}
+.vj-w-now b{font:800 44px var(--f-display);color:var(--accent);line-height:1}
+.vj-w-now span{font-size:18px;color:var(--muted)}
+.vj-w-now em{font-style:normal;font-weight:700;font-size:14px;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted)}
+.vj-w-now em.down{color:var(--ok);background:var(--ok-soft)}
+.vj-w-now em.up{color:var(--warn);background:var(--warn-soft)}
+.vj-spark{display:block;width:100%;height:90px;margin-top:8px}
+.vj-spark-lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+.vj-w-form{display:flex;align-items:flex-end;gap:8px;margin-top:12px}
+.vj-w-form .vj-f{flex:1 1 auto}
+.vj-w-form .vj-btn{min-height:48px;flex:0 0 auto}
+.vj-pstats{grid-template-columns:repeat(3,1fr)}
+.vj-stat.wide{grid-column:1/-1;margin-top:6px;font-size:14px}
+.vj-sq-big{display:flex;justify-content:center}
+.vj-sq-lg{width:min(70vw,260px);height:auto}
+.center{text-align:center;justify-content:center}
+.vj-pts{font-weight:700;color:var(--accent);align-self:center}
+.vj-bar{height:10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;margin:6px 0 4px}
+.vj-bar.big{height:16px}
+.vj-bar i{display:block;height:100%;background:var(--grad);border-radius:999px;transition:width .6s}
+.vj-next{margin:10px 0 6px;font-size:14px}
+.vj-items{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.vj-items li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:var(--surface-2);font-size:14px;color:var(--muted)}
+.vj-items li.on{background:var(--accent-soft);color:var(--fg);font-weight:600}
+.vj-items li small{margin-left:auto;font-size:11px;color:var(--muted)}
+.vj-goal{text-align:center;padding:6px 4px}
+.vj-goal b{display:block;font:800 22px var(--f-display);margin:2px 0}
+.vj-goal-t{font-size:14px;color:var(--muted)}
+.vj-goal.won{background:var(--accent-soft);border-radius:16px;padding:12px}
+.vj-sub{font-size:13px;margin:14px 0 6px}
+.vj-won{list-style:none;padding:0;margin:0}
+.vj-won li{display:flex;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.vj-won li small{margin-left:auto;color:var(--muted)}
+.vj-goal-mini{margin-top:6px;font-size:13px}
+.vj-goal-mini.won{color:var(--accent);font-weight:700}
+.vj-stash{color:inherit;text-decoration:none}
+.vj-stash .grow{flex:1;min-width:0}
+.vj-profile .vj-btn.ghost{width:100%;margin-top:8px}
+
+/* ---------------- вјежба у једном реду ---------------- */
+.vj-exlist-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:18px 2px 8px;flex-wrap:wrap}
+.vj-exlist-h h2{margin:0}
+.vj-ex{padding:10px 12px}
+.vj-exrow{display:flex;align-items:center;gap:10px}
+.vj-excheck{flex:0 0 46px;width:46px;height:46px;border-radius:14px;border:2px solid var(--line-2);background:var(--surface-2);font:800 22px var(--f-display);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.vj-ex.done .vj-excheck{background:var(--ok);border-color:var(--ok)}
+body.vj-pink .vj-ex.done .vj-excheck{background:#fff1e6;border-color:#e4a36f}
+.vj-exmain{flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:4px 0;display:flex;flex-direction:column;gap:2px;color:inherit;min-height:46px;justify-content:center}
+.vj-exmain b{font:700 17px var(--f-display);line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.vj-exmain>span{font-size:13px;color:var(--muted)}
+.vj-exmain::after{content:''}
+.vj-ex .vj-how{flex:0 0 40px;width:40px;height:40px;min-height:40px;padding:0;justify-content:center;font-size:15px}
+.vj-ex.done .vj-exmain b{text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent);color:var(--muted)}
+.vj-exbody{display:none;margin-top:8px;border-top:1px solid var(--line);padding-top:4px}
+.vj-ex.open .vj-exbody{display:block}
+.vj-ex.open{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.vj-ex.open .vj-exmain>span::after{content:' ▴'}
+.vj-ex:not(.open) .vj-exmain>span::after{content:' ▾'}
+.vj-excheck.pop{animation:vjpop .45s ease}

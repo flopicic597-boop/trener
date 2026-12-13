@@ -6,18 +6,27 @@
 import { nowIso } from '../lib/util.js';
 import { encryptText, decryptText } from './crypto.js';
 import { validateSet, validateSessionExtra } from '../domain/rules.js';
-import { cleanNuts, cleanExNotes, validateClientCheckin } from '../domain/nuts.js';
+import { cleanNuts, cleanExNotes, validateClientCheckin, nutTotals, nutPoints } from '../domain/nuts.js';
+
+/** Тежина из профила клијента: запис у везу као 'sessions' са id „chk-ГГГГ-ММ-ДД“ (сервер клијенту
+ *  дозвољава само тренинге и серије, па тако не треба мијењати сервер); тренер је уписује у Мјерења. */
+export const CHECKIN_PREFIX = 'chk-';
+export const isCheckinId = (id) => typeof id === 'string' && id.startsWith(CHECKIN_PREFIX);
+export const checkinId = (date) => CHECKIN_PREFIX + date;
+export const weightFindingId = (clientId, date) => `vjw-${clientId}-${date}`;
 
 export const SHARE_DAYS_BACK = 120; // колико старих тренинга клијент види (поред будућих)
 
 /** Поља која се дијеле (тренерове напомене о тренингу, налази, уплате и сл. се НЕ дијеле) */
 const KEEP = {
-  clients: ['id', 'firstName', 'vjFun', 'createdAt', 'updatedAt', 'deleted'],
+  clients: ['id', 'firstName', 'vjFun', 'vjGoal', 'vjDone', 'vjPts', 'createdAt', 'updatedAt', 'deleted'],
   exercises: ['id', 'name', 'category', 'type', 'videoUrl', 'createdAt', 'updatedAt', 'deleted'],
   sessions: ['id', 'clientId', 'date', 'time', 'programName', 'status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes', 'createdAt', 'updatedAt', 'deleted'],
   sessionExercises: ['id', 'sessionId', 'exerciseId', 'position', 'note', 'createdAt', 'updatedAt', 'deleted'],
   sets: ['id', 'sessionId', 'sessionExerciseId', 'exerciseId', 'position', 'planReps', 'planWeightKg', 'planDurationSec', 'planDistanceKm', 'planZone',
     'reps', 'weightKg', 'durationSec', 'distanceKm', 'avgHr', 'zone', 'tempo', 'restSec', 'done', 'createdAt', 'updatedAt', 'deleted'],
+  // тјелесна маса из тренерових мјерења (да клијент види цијелу криву)
+  weights: ['id', 'date', 'kg', 'createdAt', 'updatedAt', 'deleted'],
 };
 export const SHARE_TABLES = Object.keys(KEEP);
 
@@ -57,15 +66,25 @@ export const normCode = (s) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 /** Сви записи за клијента: његови тренинзи од (данас − 120 дана), вјежбе у њима, серије, називи вјежби */
 export async function collectShared(db, clientId, today) {
   const from = new Date(Date.parse(today) - SHARE_DAYS_BACK * 864e5).toISOString().slice(0, 10);
-  const sessions = (await db.sessions.where('clientId').equals(clientId).toArray()).filter((s) => s.date >= from);
+  const allSessions = await db.sessions.where('clientId').equals(clientId).toArray();
+  const sessions = allSessions.filter((s) => s.date >= from);
   const ids = new Set(sessions.map((s) => s.id));
   const ses = (await db.sessionExercises.toArray()).filter((e) => ids.has(e.sessionId));
   const sets = (await db.sets.where('clientId').equals(clientId).toArray()).filter((x) => ids.has(x.sessionId));
   const exIds = new Set(ses.filter((e) => !e.deleted).map((e) => e.exerciseId));
   const exercises = (await db.exercises.bulkGet([...exIds])).filter(Boolean);
-  const client = await db.clients.get(clientId);
+  let client = await db.clients.get(clientId);
+  if (client?.vjFun) {
+    // бодови вјеверице из СВИХ тренинга; запис се поново шаље кад стигну нови љешници
+    const nutAt = allSessions.filter((s) => s.clientNuts).map((s) => s.updatedAt).sort().pop() || '';
+    client = { ...client, vjPts: nutPoints(nutTotals(allSessions)), updatedAt: nutAt > client.updatedAt ? nutAt : client.updatedAt };
+  }
+  const weights = (await db.findings.where('clientId').equals(clientId).toArray()).map((f) => {
+    const v = (f.values || []).find((x) => x.paramId === 'tezina' && typeof x.value === 'number');
+    return v || f.deleted ? { id: f.id, date: f.date, kg: v ? v.value : null, createdAt: f.createdAt, updatedAt: f.updatedAt, deleted: f.deleted || !v ? 1 : 0 } : null;
+  }).filter((w) => w && w.date >= from);
   return [
-    ...(client ? [['clients', client]] : []), ...exercises.map((r) => ['exercises', r]), ...sessions.map((r) => ['sessions', r]),
+    ...(client ? [['clients', client]] : []), ...weights.map((r) => ['weights', r]), ...exercises.map((r) => ['exercises', r]), ...sessions.map((r) => ['sessions', r]),
     ...ses.map((r) => ['sessionExercises', r]), ...sets.map((r) => ['sets', r]),
   ].filter(([, r]) => r.updatedAt).map(([tbl, r]) => ({ tbl, rec: toShared(tbl, r) }));
 }
@@ -94,7 +113,37 @@ export async function mergeFromClient(db, tbl, rec, clientId) {
   const same = (a, b) => (a && typeof a === 'object') || (b && typeof b === 'object') ? JSON.stringify(a ?? null) === JSON.stringify(b ?? null) : (a ?? null) === (b ?? null);
   const changed = Object.keys(ch).some((k) => !same(local[k], ch[k]));
   await db.table(tbl).put({ ...local, ...ch, clientAt: rec.updatedAt, ...(changed ? { updatedAt: laterIso(local.updatedAt) } : {}) });
+  if (tbl === 'sessions' && 'bodyWeightKg' in ch && (local.bodyWeightKg ?? null) !== (ch.bodyWeightKg ?? null)) await recordClientWeight(db, clientId, local.date, ch.bodyWeightKg ?? null);
   return changed;
+}
+
+/** Тежина коју је клијент унио → мјерење „Тјелесна маса“ тог дана (један запис по дану; null = брише) */
+export async function recordClientWeight(db, clientId, date, kg) {
+  const id = weightFindingId(clientId, date), cur = await db.findings.get(id);
+  const at = laterIso(cur?.updatedAt);
+  if (kg === null || kg === undefined) {
+    if (cur && !cur.deleted) await db.findings.put({ ...cur, deleted: 1, updatedAt: at });
+    return !!cur;
+  }
+  if (cur && !cur.deleted && cur.values?.[0]?.value === kg) return false;
+  await db.findings.put({ id, clientId, date, kind: 'body', title: 'Тежина (са телефона)', text: '', note: 'Унесено у апликацији „Мој тренинг“.',
+    values: [{ id: id + '-v', paramId: 'tezina', name: 'Тјелесна маса', unit: 'kg', value: kg, refMin: null, refMax: null }],
+    createdAt: cur?.createdAt || at, updatedAt: at, deleted: 0 });
+  return true;
+}
+
+/** Тренер: унос тежине из профила клијента (id „chk-датум“) */
+export async function mergeCheckin(db, rec, clientId, today) {
+  if (!rec || !isCheckinId(rec.id)) return false;
+  const date = rec.id.slice(CHECKIN_PREFIX.length);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || rec.date !== date || (today && Date.parse(date) > Date.parse(today) + 864e5)) return false; // дан унапријед: временске зоне
+  const kg = rec.bodyWeightKg ?? null;
+  if (kg !== null && validateClientCheckin({ bodyWeightKg: kg })) return false;
+  const key = `share.chk.${clientId}.${date}`, seen = (await db.meta.get(key))?.value;
+  if (seen && !(rec.updatedAt > seen)) return false;
+  const r = await recordClientWeight(db, clientId, date, kg === null ? null : Math.round(kg * 10) / 10);
+  await db.meta.put({ key, value: rec.updatedAt });
+  return r;
 }
 
 /**
@@ -116,6 +165,7 @@ export function createTrainerShare({ db, backend, key, shareId, clientId, me, to
         if (row.author === me || !CLIENT_FIELDS[row.tbl]) continue;
         let rec;
         try { rec = JSON.parse(await decryptText(key, row.payload)); } catch { continue; }
+        if (row.tbl === 'sessions' && isCheckinId(row.id)) { if (rec.id === row.id && await mergeCheckin(db, rec, clientId, today)) res.merged++; continue; }
         if (await mergeFromClient(db, row.tbl, rec, clientId)) res.merged++;
       }
       if (rows.length < 500) break;
@@ -209,6 +259,14 @@ export function createClientShare({ store, meta, backend, key }) {
       res.at = nowIso();
       await meta.set('lastAt', res.at);
       return res;
+    },
+    /** Тежина из профила (један запис по дану; kg = null брише унос тог дана) */
+    async checkin(date, kg) {
+      const id = checkinId(date), k = 'sessions/' + id, cur = await store.get(k);
+      const at = laterIso(cur?.rec?.updatedAt);
+      const rec = { id, kind: 'checkin', date, bodyWeightKg: kg, createdAt: cur?.rec?.createdAt || at, updatedAt: at, deleted: 0 };
+      await store.put({ k, tbl: 'sessions', id, rec, dirty: 1 });
+      return rec;
     },
     /** Измјена на телефону (само дозвољена поља) */
     async edit(tbl, id, changes) {

@@ -112,3 +112,73 @@ describe('пренос са телефона до тренера', () => {
     expect(ses.clientNuts).toBeNull();
   });
 });
+
+describe('профил клијента: тежина и вјеверица', () => {
+  async function setup() {
+    const db = createDb('vjp-' + Math.random());
+    const repo = createRepo(db); await repo.init();
+    const wife = await repo.saveClient({ firstName: 'Сања', lastName: 'Пајић', vjFun: 1 });
+    const s = await repo.createSession({ clientId: wife.id, date: '2026-12-08' });
+    await repo.addExerciseToSession(s.id, 'ex-e1', 2);
+    const key = await keyP, S = shareServer();
+    const tr = createTrainerShare({ db, backend: S.backend(TR), key, shareId: 'sh1', clientId: wife.id, me: TR, today: '2026-12-10' });
+    await tr.sync();
+    const P = memStore();
+    const cl = createClientShare({ store: P.store, meta: P.meta, backend: S.backend(CL), key });
+    await cl.sync();
+    return { db, repo, wife, s, tr, cl, P };
+  }
+
+  it('тежина из профила стиже тренеру у мјерења (Тјелесна маса) и враћа се на телефон', async () => {
+    const T = await setup();
+    await T.cl.checkin('2026-12-10', 62.3);
+    await T.cl.sync(); await T.tr.sync();
+    const f = (await T.repo.listFindings({ clientId: T.wife.id })).find((x) => x.date === '2026-12-10');
+    expect(f.values[0]).toMatchObject({ paramId: 'tezina', value: 62.3, unit: 'kg' });
+    // исправка истог дана мијења исто мјерење
+    await T.cl.checkin('2026-12-10', 62.1);
+    await T.cl.sync(); await T.tr.sync();
+    const fs2 = (await T.repo.listFindings({ clientId: T.wife.id })).filter((x) => x.date === '2026-12-10' && !x.deleted);
+    expect(fs2).toHaveLength(1);
+    expect(fs2[0].values[0].value).toBe(62.1);
+    await T.cl.sync();
+    expect([...T.P.m.values()].some((r) => r.tbl === 'weights' && r.rec.kg === 62.1)).toBe(true);
+  });
+
+  it('тежина из упитника уз тренинг такође иде у мјерења', async () => {
+    const T = await setup();
+    await T.cl.edit('sessions', T.s.id, { bodyWeightKg: 63 });
+    await T.cl.sync(); await T.tr.sync();
+    const f = (await T.repo.listFindings({ clientId: T.wife.id })).find((x) => x.date === '2026-12-08');
+    expect(f.values[0].value).toBe(63);
+  });
+
+  it('неисправна тежина или датум у будућности се одбијају', async () => {
+    const T = await setup();
+    await T.cl.checkin('2026-12-20', 60);
+    await T.cl.checkin('2026-12-09', 900);
+    await T.cl.sync(); await T.tr.sync();
+    expect((await T.repo.listFindings({ clientId: T.wife.id })).length).toBe(0);
+  });
+
+  it('бодови свих тренинга и награда стижу на телефон', async () => {
+    const T = await setup();
+    await T.cl.edit('sessions', T.s.id, { status: 'done', clientDoneAt: '2026-12-08T18:00:00.000Z', clientNuts: { s: 10, b: 1 } });
+    await T.cl.sync(); await T.tr.sync();
+    await T.repo.saveClient({ id: T.wife.id, vjGoal: { text: 'Масажа', n: 100, from: 0 } });
+    await T.tr.sync(); await T.cl.sync();
+    const c = T.P.m.get('clients/' + T.wife.id).rec;
+    expect(c.vjPts).toBe(15);
+    expect(c.vjGoal).toMatchObject({ text: 'Масажа', n: 100 });
+  });
+
+  it('ниво вјеверице и напредак награде', async () => {
+    const { squirrelLevel, goalProgress, nutPoints } = await import('../src/domain/nuts.js');
+    expect(nutPoints({ s: 10, b: 2 })).toBe(20);
+    expect(squirrelLevel(120)).toMatchObject({ have: ['scarf', 'hat'], left: 30 });
+    expect(squirrelLevel(400).next).toBeNull();
+    expect(goalProgress({ text: 'Вечера', n: 50, from: 100 }, 130)).toMatchObject({ got: 30, left: 20, won: false, pct: 60 });
+    expect(goalProgress({ text: 'Вечера', n: 50, from: 100 }, 160).won).toBe(true);
+    expect(goalProgress({ text: '', n: 50 }, 10)).toBeNull();
+  });
+});

@@ -61,3 +61,36 @@ export function validateClientCheckin(s) {
   if (has(s.bodyWeightKg) && !(typeof s.bodyWeightKg === 'number' && s.bodyWeightKg >= 20 && s.bodyWeightKg <= 400)) return 'Тјелесна маса: 20 до 400 kg.';
   return '';
 }
+
+/* ---------------- вјеверица расте и награда од тренера ---------------- */
+/** Бодови: мали љешник = 1, велики = 5 */
+export const BIG_NUT = 5;
+export const nutPoints = (t) => (t ? t.s + BIG_NUT * t.b : 0);
+
+/** Ствари које вјеверица добија (сваких 50 бодова) */
+export const SQ_ITEMS = [
+  { at: 50, key: 'scarf', name: 'шал' },
+  { at: 100, key: 'hat', name: 'капа' },
+  { at: 150, key: 'glasses', name: 'наочаре' },
+  { at: 200, key: 'house', name: 'кућица на дрвету' },
+  { at: 300, key: 'crown', name: 'круна' },
+];
+export function squirrelLevel(points) {
+  const have = SQ_ITEMS.filter((x) => points >= x.at);
+  const next = SQ_ITEMS.find((x) => points < x.at) || null;
+  return { have: have.map((x) => x.key), names: have.map((x) => x.name), next, left: next ? next.at - points : 0 };
+}
+
+/** Награда: { text, n (колико бодова), from (бодови кад је постављена), setAt } */
+export function cleanGoal(g) {
+  if (!g || typeof g !== 'object') return null;
+  const text = String(g.text || '').trim().slice(0, 120), n = Number(g.n), from = Number(g.from) || 0;
+  if (!text || !Number.isInteger(n) || n < 1 || n > 10000) return null;
+  return { text, n, from: Math.max(0, Math.round(from)), setAt: g.setAt || null };
+}
+export function goalProgress(goal, points) {
+  const g = cleanGoal(goal);
+  if (!g) return null;
+  const got = Math.max(0, points - g.from);
+  return { ...g, got: Math.min(got, g.n), left: Math.max(0, g.n - got), pct: Math.min(100, Math.round((got / g.n) * 100)), won: got >= g.n };
+}

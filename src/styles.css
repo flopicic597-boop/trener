@@ -978,3 +978,12 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .tabs{flex-wrap:wrap;overflow:visible}
   .tabs a{min-height:40px}
 }
+/* картице клијената: дуго име или циљ никад не шири картицу преко екрана */
+.cgrid{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.ccard,.cc-top,.cc-top .grow,.cc-stats,.cc-foot{min-width:0}
+.cc-foot{flex-wrap:wrap}
+@media (max-width:560px){
+  .cgrid{grid-template-columns:minmax(0,1fr)}
+  .cc-top b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+@media (max-width:640px){.btn.big,.row>.btn{white-space:normal;text-align:center;max-width:100%}}

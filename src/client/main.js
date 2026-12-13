@@ -516,7 +516,7 @@ function setRow(p, x, i, locked, rest = 0) {
     <button type="button" class="vj-check" data-done="${x.id}" aria-pressed="${!!x.done}" aria-label="Серија ${i + 1} урађена" ${locked ? 'disabled' : ''}>${checkTxt(x.done, i)}</button>
     <div class="vj-set-body"><div class="vj-plan">Серија ${i + 1}${planText(ex, x, cardio) ? ` · план <b>${esc(planText(ex, x, cardio))}</b>` : ''}${x.tempo ? ` · темпо ${esc(x.tempo)}` : ''}${x.restSec ? ` · пауза ${mmss(x.restSec)}` : ''}</div>
       <div class="vj-fields">${fields}</div>
-      ${timed ? `<button type="button" class="vj-sw" data-sw="${x.id}" data-plan="${x.planDurationSec || ''}" data-name="${esc(ex.name)} · серија ${i + 1}">⏱ Штоперица${x.planDurationSec ? ' · циљ ' + mmss(x.planDurationSec) : ''}</button>` : ''}</div></div>`;
+      ${timed ? `<button type="button" class="vj-sw" data-sw="${x.id}" data-plan="${x.planDurationSec || ''}" data-name="${esc(ex.name)} · серија ${i + 1}"><span class="sw-ico">⏱</span>Штоперица${x.planDurationSec ? '<span class="sw-goal">циљ ' + mmss(x.planDurationSec) + '</span>' : ''}</button>` : ''}</div></div>`;
 }
 
 async function sessionView(id) {
@@ -536,7 +536,7 @@ async function sessionView(id) {
     <a href="#/" class="vj-back">‹ Тренинзи</a>
     <header class="vj-head"><div><div class="vj-kicker">${esc(fmtDateLong(s.date))}${s.time ? ' · ' + esc(s.time) : ''}</div><h1>${esc(s.programName || 'Тренинг')}</h1></div>
       <div class="vj-headr">${fun ? `<span class="vj-nutcount" id="nutc" title="Сакупљени љешници">${nutSvg(false, 24)}<b>${nDone}</b>/${all.length}</span>` : ''}<button type="button" class="vj-icon" id="freesw" aria-label="Штоперица" title="Штоперица">⏱</button></div></header>
-    ${done ? `<div class="vj-card vj-donebar">✓ Урађено${s.clientDoneAt ? ' · потврђено ' + esc(fmtDateTime(s.clientDoneAt)) : ''}${fun && s.clientNuts ? ` · сакупљено ${s.clientNuts.s} 🌰${s.clientNuts.b ? ' + велики' : ''}` : ''}. Вриједности и даље можете исправити.</div>` : '<p class="vj-muted vj-tip">Упишите шта сте стварно урадили ако се разликује од плана (празно = по плану). Додирните број серије кад је урађена — онда „▶ Крени одмор“ кад будеш спремна.</p>'}
+    ${done ? `<div class="vj-card vj-donebar">✓ Урађено${s.clientDoneAt ? ' · потврђено ' + esc(fmtDateTime(s.clientDoneAt)) : ''}${fun && s.clientNuts ? ` · сакупљено ${s.clientNuts.s} 🌰${s.clientNuts.b ? ' + велики' : ''}` : ''}. Вриједности и даље можете исправити.</div>` : '<p class="vj-muted vj-tip">Упишите шта сте стварно урадили ако се разликује од плана (празно = по плану). Додирните број серије кад је урађена — екран остаје на мјесту.</p>'}
     ${st.mus ? st.mus.miniHtml() : ''}
     <details class="vj-card vj-qcard" ${!done && qn < 6 ? 'open' : ''}><summary><h2>Упитник</h2><span class="vj-chip ${qn === 6 ? 'ok' : qn ? 'acc' : ''}">${qn === 6 ? '✓ попуњено' : qn + '/6'}</span></summary>${qForm(s, D)}</details>
     ${parts.length ? `<div class="vj-exlist-h"><h2>Вјежбе</h2><span class="vj-muted vj-small">✓ = цијела вјежба урађена · додир на назив = серије</span></div>` : ''}
@@ -664,8 +664,6 @@ function bindSession(sid) {
     updEx(row.closest('.vj-ex'));
     if (on && !was && !quiet) {
       if (fun) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
-      const rest = Number(row.dataset.rest);
-      if (rest > 0) timer.offer(rest);
     }
   };
   // штоперица уз серију (вјежбе на вријеме и кардио): Стоп упише трајање и означи серију
@@ -696,11 +694,7 @@ function bindSession(sid) {
       const ch = withPlan(await setRec(r.dataset.row), { done: 1 });
       await edit('sets', r.dataset.row, ch); markRow(r.dataset.row, true, true); showVals(r.dataset.row, ch);
     }
-    setOpen(sec, false);
-    const next = [...root.querySelectorAll('.vj-ex')].find((x) => !x.classList.contains('done'));
-    const rest = Number(rows[rows.length - 1]?.dataset.rest || 0);
-    if (next) { setOpen(next, true); next.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-    if (next && rest > 0) timer.offer(rest);
+    // екран остаје на мјесту: ништа се не скупља и не помјера док она сама не додирне
   }));
   root.addEventListener('pointerdown', unlockAudio, { once: true });
   // биљешка по вјежби → у тренинг (clientExNotes), стиже тренеру

@@ -229,36 +229,93 @@ function stashCard(D, nt) {
 let hasFood = false;
 function tabBar(active) {
   let bar = document.getElementById('vj-tabs');
-  if (!active) { bar?.remove(); document.body.classList.remove('vj-tabbed'); return; }
+  if (!active) { bar?.remove(); document.body.classList.remove('vj-tabbed'); swActive = ''; if (swDone) { swDone = false; swClean(); } return; }
   if (!bar) { bar = document.createElement('nav'); bar.id = 'vj-tabs'; bar.className = 'vj-tabs'; bar.setAttribute('aria-label', 'Мени'); document.body.append(bar); }
   document.body.classList.add('vj-tabbed');
   swTabs = [['h', '#/', '🏋️', 'Тренинзи'], ...(hasFood ? [['f', '#/hrana', '🥗', 'Исхрана']] : []), ['m', '#/muzika', '🎵', 'Музика'], ['p', '#/profil', fun ? '🐿️' : '👤', 'Профил']];
   swActive = active;
   bar.innerHTML = swTabs.map(([k, href, ico, l]) => `<a href="${href}" class="${k === active ? 'on' : ''}"><span>${ico}</span>${l}</a>`).join('');
+  if (swDone) { swDone = false; swClean(); }
   if (swDir) { app.classList.remove('vj-slide-l', 'vj-slide-r'); void app.offsetWidth; app.classList.add(swDir > 0 ? 'vj-slide-l' : 'vj-slide-r'); swDir = 0; }
+  clearTimeout(tabBar.wt); tabBar.wt = setTimeout(warmPeeks, 400);
 }
 
-/* превлачење лијево/десно мијења картицу (Тренинзи · Исхрана · Музика · Профил) */
+/* превлачење лијево/десно: страница прати прст, сусједна картица улази са стране */
 let swTabs = [], swActive = '', swDir = 0, sw0 = null;
+const peekCache = new Map();
+async function tabHtml(k) {
+  if (k === 'h') return homeView();
+  if (k === 'p') return profileView();
+  if (k === 'm') { st.mus = st.mus || (await import('./music.js')); return st.mus.musicView(); }
+  if (k === 'f') { const D = await loadAll(); const F = await import('./food.js'); F.loadRecipes(D.recipes); return F.foodView({ sub: 'r', code: null, size: 0, calc: null, items: [] }); }
+  return '';
+}
+function warmPeeks() {
+  const i = swTabs.findIndex(([k]) => k === swActive);
+  for (const j of [i - 1, i + 1]) {
+    const t = swTabs[j]; if (!t) continue;
+    tabHtml(t[0]).then((html) => peekCache.set(t[0], html)).catch(() => {});
+  }
+}
+function peekEl(k, side) {
+  let p = document.getElementById('vj-peek');
+  if (!p) { p = document.createElement('div'); p.id = 'vj-peek'; p.setAttribute('aria-hidden', 'true'); document.body.append(p); }
+  if (p.dataset.k !== k) {
+    p.dataset.k = k;
+    const t = swTabs.find(([x]) => x === k);
+    p.innerHTML = peekCache.get(k) || `<div class="vj-wrap"><header class="vj-head"><div><div class="vj-kicker">Мој тренинг</div><h1>${t ? t[2] + ' ' + t[3] : ''}</h1></div></header></div>`;
+  }
+  p.dataset.side = side;
+  return p;
+}
+function swSet(dx, anim) {
+  const w = innerWidth, p = document.getElementById('vj-peek');
+  const tr = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1)' : 'none';
+  app.style.transition = tr; app.style.transform = dx ? `translateX(${dx}px)` : '';
+  if (p) { p.style.transition = tr; p.style.transform = `translateX(${(p.dataset.side === 'r' ? w : -w) + dx}px)`; }
+}
+function swClean() {
+  app.style.transition = ''; app.style.transform = '';
+  document.getElementById('vj-peek')?.remove();
+}
 addEventListener('touchstart', (e) => {
   sw0 = null;
   if (!swActive || e.touches.length !== 1 || !document.body.classList.contains('vj-tabbed')) return;
-  if (e.target.closest('input, textarea, select, .vj-chips, .vj-seg, .vj-timer, .vj-nuts, [contenteditable]')) return;
+  if (e.target.closest('input, textarea, select, .vj-chips, .vj-seg, .vj-timer, .vj-nuts, .vj-tabs, [contenteditable]')) return;
   const t = e.touches[0];
   if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // ивице екрана остају за „назад“ у Safari-ју
-  sw0 = { x: t.clientX, y: t.clientY, t: Date.now() };
+  sw0 = { x: t.clientX, y: t.clientY, t: Date.now(), lock: '', dx: 0, i: swTabs.findIndex(([k]) => k === swActive) };
 }, { passive: true });
+addEventListener('touchmove', (e) => {
+  if (!sw0) return;
+  const t = e.touches[0], dx = t.clientX - sw0.x, dy = t.clientY - sw0.y;
+  if (!sw0.lock) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    sw0.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (sw0.lock === 'y') { sw0 = null; return; }
+  }
+  e.preventDefault();
+  const j = sw0.i + (dx < 0 ? 1 : -1), nb = swTabs[j];
+  if (nb) { peekEl(nb[0], dx < 0 ? 'r' : 'l'); sw0.dx = dx; }
+  else { document.getElementById('vj-peek')?.remove(); sw0.dx = dx / 4; } // нема даље — лагани отпор
+  swSet(sw0.dx, false);
+}, { passive: false });
 addEventListener('touchend', (e) => {
   if (!sw0) return;
-  const t = e.changedTouches[0], dx = t.clientX - sw0.x, dy = t.clientY - sw0.y, dt = Date.now() - sw0.t;
-  sw0 = null;
-  if (dt > 700 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
-  const i = swTabs.findIndex(([k]) => k === swActive), j = i + (dx < 0 ? 1 : -1);
-  if (i < 0 || j < 0 || j >= swTabs.length) return;
-  swDir = dx < 0 ? 1 : -1;
-  location.hash = swTabs[j][1];
+  const g = sw0; sw0 = null;
+  if (g.lock !== 'x') return;
+  const t = e.changedTouches[0], dx = t.clientX - g.x, v = Math.abs(dx) / Math.max(1, Date.now() - g.t);
+  const j = g.i + (dx < 0 ? 1 : -1), nb = swTabs[j];
+  if (nb && (Math.abs(dx) > innerWidth * 0.25 || (v > 0.45 && Math.abs(dx) > 40))) {
+    swSet(dx < 0 ? -innerWidth : innerWidth, true);
+    setTimeout(() => { swDone = true; location.hash = nb[1]; }, 200);
+  } else {
+    swSet(0, true);
+    setTimeout(swClean, 230);
+  }
 }, { passive: true });
-addEventListener('touchcancel', () => { sw0 = null; }, { passive: true });
+addEventListener('touchcancel', () => { if (sw0) { sw0 = null; swSet(0, true); setTimeout(swClean, 230); } }, { passive: true });
+let swDone = false;
 
 /* ---------------- музика ---------------- */
 async function renderMusic(h) {

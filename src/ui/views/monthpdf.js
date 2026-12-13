@@ -5,6 +5,8 @@ import { repo } from '../core.js';
 import { esc, today, fmtNum, fmtDate, addMonths, addDays } from '../../lib/util.js';
 import { monthReport, prevMonth, strengthByMonth } from '../../domain/dossier.js';
 import { FIG_CATS } from '../../body/shade.js';
+import { ageAt } from '../../domain/assessment.js';
+import { paramSeries } from '../../domain/findings.js';
 import { groupOf as groupOfName } from '../../data/muscle-groups.js';
 
 export const TRAINER = { name: 'Филип Лопичић', title: 'сертификовани персонални тренер' };
@@ -131,6 +133,13 @@ export async function render(main, [clientId, month]) {
   // тренинзи редом по датуму: прва половина у лијевој, друга у десној колони; одрађени су нумерисани
   let nn = 0; const numbered = sesRows.map((s) => ({ s, n: s.status === 'done' ? ++nn : null }));
   const half = Math.ceil(numbered.length / 2), halves = numbered.length > 6 ? [numbered.slice(0, half), numbered.slice(half)] : [numbered];
+  // године (на крају мјесеца), висина из профила и посљедња тежина до краја мјесеца (мјерења или упитник прије тренинга)
+  const age = c.birthDate ? ageAt(c.birthDate, R.to) : null;
+  const wPts = [...(paramSeries(findings).values())].flat().filter((x) => x.paramId === 'tezina' && x.date <= R.to)
+    .concat(sessions.filter((s) => !s.deleted && s.date <= R.to && s.bodyWeightKg > 0).map((s) => ({ date: s.date, value: s.bodyWeightKg })))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const kg = wPts.length ? wPts[wPts.length - 1].value : null;
+  const bio = [age !== null && age > 0 ? `${age} год.` : '', c.heightCm > 0 ? `${fmtNum(c.heightCm)} cm` : '', kg ? `${fmtNum(kg, 1)} kg` : ''].filter(Boolean);
   const top = `<header class="mp-top"><span><b>${TRAINER.name}</b> · ${TRAINER.title}</span></header><div class="mp-title">Мјесечни извјештај · ${label(m)}</div>`;
 
   main.innerHTML = `<div class="wrap report">
@@ -145,7 +154,7 @@ export async function render(main, [clientId, month]) {
       <textarea class="inp" id="cmtxt" rows="3">${esc(st.comment[ckey])}</textarea></section>
 
     <article class="mpdf one">${top}
-      <div class="mp-head"><div><h1>${esc(c.firstName)} ${esc(c.lastName)}</h1>${c.goal ? `<p>Циљ: ${esc(c.goal)}</p>` : ''}
+      <div class="mp-head"><div><h1>${esc(c.firstName)} ${esc(c.lastName)}</h1>${c.goal || bio.length ? `<p>${c.goal ? `Циљ: ${esc(c.goal)}` : ''}${bio.length ? `${c.goal ? '<span class="mp-sep"> · </span>' : ''}<span class="mp-bio">${bio.join(' · ')}</span>` : ''}</p>` : ''}
           <p class="mp-stats"><b>${R.done}</b> тренинга · <b>${att !== null ? att + ' %' : '—'}</b> долазност · <b>${R.prs}</b> личних рекорда${kgAll ? ` · <b>${fmtNum(Math.round(kgAll / 100) / 10, 1)} t</b> подигнуто` : ''}</p></div>
         <div class="mp-ring"><b>${gradeOf(R)}</b><small>оцјена<br>мјесеца</small></div></div>
       <div class="mp-wins">${wins.slice(0, 3).map(([i, t, s], n) => `<div class="w${n}"><span>${winIco[i]}</span><p><b>${t}</b><small>${s}</small></p></div>`).join('')}</div>

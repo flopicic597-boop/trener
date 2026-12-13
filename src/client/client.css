@@ -494,3 +494,32 @@ body.vj-pink #vj-peek{background:linear-gradient(180deg,#fff4f8,#ffe9f1)}
 .cy-banner p{margin:8px 0;font-size:14px;line-height:1.45}
 .cy-bt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .cy-bt small{flex:1;min-width:140px;color:var(--muted);font-size:12px}
+/* циклус — проширено */
+.cy-now.cy-late .cy-ring{background:linear-gradient(140deg,#f4b860,#d98324)}
+.cy-ok{color:#2e8b57;font-size:13px;font-weight:700}
+.cy-log .vj-sub{margin:12px 0 6px;font-size:13px}
+.cy-seg{flex-wrap:wrap}
+.cy-today{border:0;background:none;color:var(--accent);font-weight:700;padding:0;margin:-4px 0 4px;min-height:32px}
+.cy-flags ul,.cy-fac{list-style:none;padding:0;margin:6px 0}
+.cy-flags li{display:flex;gap:10px;padding:10px 12px;border-radius:14px;margin-bottom:6px;background:var(--surface-2)}
+.cy-flags li p{margin:0;font-size:14px;line-height:1.45}
+.cy-flags li.doc{background:#fde8ec;border-left:4px solid #d6325a}
+.cy-flags li.warn{background:#fff3df;border-left:4px solid #d98324}
+.cy-flags li.info{background:#eef4ff;border-left:4px solid #5b8def}
+.cy-fac li{position:relative;padding:6px 0 6px 18px;font-size:14px;line-height:1.45;border-top:1px solid var(--line)}
+.cy-fac li:first-child{border-top:0}
+.cy-fac li::before{content:'•';position:absolute;left:4px;color:var(--accent);font-weight:800}
+.cy-fac.muted li{color:var(--muted)}
+.cy-late{border-left:5px solid #d98324}
+.cy-grid button.sp{box-shadow:inset 0 0 0 2px #ff9db3}
+.cy-grid button i.lh{background:#8b6fe0;width:7px;height:7px;margin-left:-3.5px}
+.cy-leg i.lhd{background:#8b6fe0;width:8px;height:8px}
+.cy-hist{list-style:none;padding:0;margin:6px 0}
+.cy-hist li{display:grid;grid-template-columns:86px 1fr 44px;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.cy-hist li b{text-align:right}
+.cy-hist li.bad b{color:#d6325a}
+.cy-hbar{display:flex;height:12px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.cy-hbar i{display:block;height:100%;background:#e7c6f0}
+.cy-hbar i.p{background:#ff6b8b}
+.cy-src ul{padding-left:18px;margin:8px 0;font-size:13px;line-height:1.5}
+.cy-src summary{cursor:pointer;min-height:40px;display:flex;align-items:center}

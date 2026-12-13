@@ -329,10 +329,17 @@ let swDone = false;
 async function renderCycle(h) {
   const D = await loadAll(), t = today();
   if (!D.cycle) { location.hash = '#/profil'; return; }
+  // подаци за „зашто касни“: упитник, тренинг, тежина и бројач калорија (све већ на телефону)
+  const sDate = new Map(D.sessions.map((s) => [s.id, s.date])), seDate = new Map(D.ses.map((e) => [e.id, sDate.get(e.sessionId)]));
+  const eaten = [];
+  for (let i = 0; i < 60; i++) { const d = addDays(t, -i), l = await meta.get('eat-' + d); if (Array.isArray(l) && l.length) eaten.push({ date: d, kcal: l.reduce((a, x) => a + (Number(x.kcal) || 0), 0) }); }
+  let tdee = null;
+  try { const calc = await meta.get('calc'); if (calc?.kg && calc?.cm && calc?.age) { const F = await import('./food.js'); tdee = F.calcResult(calc)?.tdee || null; } } catch { /* без калкулатора */ }
+  const ctx = { sessions: D.sessions, sets: D.sets.filter((x) => x.done).map((x) => ({ date: seDate.get(x.sessionExerciseId) })).filter((x) => x.date), weights: weightSeries(D), eaten, tdee };
   const keep = st.view === h ? scrollY : 0;
-  app.innerHTML = cycleView(D.cycle, t);
+  app.innerHTML = cycleView(D.cycle, t, ctx);
   scrollTo(0, keep); st.view = h;
-  bindCycle(app, { c: D.cycle, t, toast, save: (v) => meta.set('cycle', v), rerender: () => (location.hash === h ? renderCycle(h) : null) });
+  bindCycle(app, { c: D.cycle, t, toast, name: D.client?.firstName || '', save: (v) => meta.set('cycle', v), rerender: () => (location.hash === h ? renderCycle(h) : null) });
   tabBar('p');
 }
 /** Шта тренер смије да види уз тренинг: само ако је она укључила дијељење */

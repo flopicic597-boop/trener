@@ -17,6 +17,8 @@ import { howTo } from '../domain/howto.js';
 import { countNuts, nutTotals, nutPoints, squirrelLevel, goalProgress, SQ_ITEMS, BIG_NUT } from '../domain/nuts.js';
 import { createTimer, collectNuts, nutSvg, squirrelSvg, unlockAudio } from './extras.js';
 import { setText, prevSets, isRecord, recordList, squirrelMood, seasonOf } from './progress.js';
+import { cycleView, bindCycle, cycleNow } from './cycleview.js';
+import { pregInfo, todayInfo, PHASES } from './cycle.js';
 
 const ENV_URL = import.meta.env?.VITE_SUPABASE_URL || '';
 const ENV_KEY = import.meta.env?.VITE_SUPABASE_KEY || '';
@@ -179,7 +181,8 @@ async function loadAll() {
   sqOpts = { mood: (DEMO && qs.get('raspolozenje')) || squirrelMood(sessions, t), season: DEMO && qs.get('sezona') ? qs.get('sezona').split(',') : seasonOf(t, client?.birthDate) };
   applyTheme(client?.vjFun, level.have);
   hasFood = !!client?.vjFood;
-  return { client, ex: new Map(by('exercises').map((e) => [e.id, e])), sessions, checkins: allS.filter((s) => isCheckinId(s.id)), weights: by('weights'), recipes: by('recipes'), ses: by('sessionExercises'), sets: by('sets'), points, level };
+  const cycle = client?.sex === 'm' ? null : (await meta.get('cycle')) || {};
+  return { cycle, client, ex: new Map(by('exercises').map((e) => [e.id, e])), sessions, checkins: allS.filter((s) => isCheckinId(s.id)), weights: by('weights'), recipes: by('recipes'), ses: by('sessionExercises'), sets: by('sets'), points, level };
 }
 function sessionParts(D, sid) {
   const exs = sortBy(D.ses.filter((e) => e.sessionId === sid), 'position');
@@ -322,6 +325,33 @@ addEventListener('touchend', (e) => {
 addEventListener('touchcancel', () => { if (sw0) { sw0 = null; swSet(0, true); setTimeout(swClean, 230); } }, { passive: true });
 let swDone = false;
 
+/* ---------------- 🌸 циклус ---------------- */
+async function renderCycle(h) {
+  const D = await loadAll(), t = today();
+  if (!D.cycle) { location.hash = '#/profil'; return; }
+  const keep = st.view === h ? scrollY : 0;
+  app.innerHTML = cycleView(D.cycle, t);
+  scrollTo(0, keep); st.view = h;
+  bindCycle(app, { c: D.cycle, t, toast, save: (v) => meta.set('cycle', v), rerender: () => (location.hash === h ? renderCycle(h) : null) });
+  tabBar('p');
+}
+/** Шта тренер смије да види уз тренинг: само ако је она укључила дијељење */
+function cycleShare(c, date) {
+  if (!c?.share) return null;
+  const pi = pregInfo(c.preg, date);
+  if (pi && !pi.born) return 'preg' + pi.week;
+  const ti = todayInfo(c, date);
+  return ti ? ti.phase : null;
+}
+function cycleBanner(D, sess) {
+  const n = D.cycle ? cycleNow(D.cycle, today()) : null;
+  if (!n && !sess) return '';
+  const easy = sess?.clientEasy;
+  if (!n) return `<div class="vj-card cy-banner"><div class="cy-bt"><button type="button" class="vj-btn ${easy ? 'primary' : 'ghost'}" id="easy" aria-pressed="${!!easy}">🪶 ${easy ? 'Лакши дан ✓' : 'Данас лакше'}</button></div></div>`;
+  return `<div class="vj-card cy-banner ${n.preg ? 'preg' : 'cy-' + n.phase}"><a href="#/ciklus" class="cy-bh"><span>${n.ico}</span><b>${esc(n.title)}</b><em>›</em></a>
+    ${sess ? `<p>${esc(n.text)}</p><div class="cy-bt"><button type="button" class="vj-btn ${easy ? 'primary' : 'ghost'}" id="easy" aria-pressed="${!!easy}">🪶 ${easy ? 'Лакши дан ✓' : 'Данас лакше'}</button><small>${easy ? 'Тренер види да је данас био лакши дан.' : 'Тренер види само „лакши дан“, без разлога.'}</small></div>` : ''}</div>`;
+}
+
 /* ---------------- музика ---------------- */
 async function renderMusic(h) {
   await loadAll();
@@ -421,6 +451,7 @@ async function profileView() {
       <div class="vj-stat"><b>${month}</b><span>овај мјесец</span></div>
       ${avgMood ? `<div class="vj-stat wide"><span>Расположење (30 дана): <b>${MOODS[avgMood - 1][1]} ${MOODS[avgMood - 1][2]}</b></span></div>` : ''}</section>
 
+    ${D.cycle ? (() => { const n = cycleNow(D.cycle, t); return `<a class="vj-card cy-pcard" href="#/ciklus"><span class="cy-pico">${n ? n.ico : '🌸'}</span><div><div class="vj-kicker">Мој циклус</div><b>${esc(n ? n.title : 'Почни праћење циклуса')}</b><small>само на твом телефону 🔒</small></div><em>›</em></a>`; })() : ''}
     ${recordsCard(D, t)}
 
     ${fun ? `<section class="vj-card vj-sqcard"><h2>Моја вјеверица</h2>
@@ -553,6 +584,7 @@ async function homeView() {
   return `<div class="vj-wrap">
     <header class="vj-head"><div><div class="vj-kicker">Мој тренинг</div><h1>${D.client ? 'Здраво, ' + esc(D.client.firstName) : 'Тренинзи'}</h1></div><a class="vj-avatar" href="#/profil" aria-label="Мој профил">${fun ? squirrelSvg('vj-av-sq', D.level.have, sqOpts) : esc((D.client?.firstName || '?').slice(0, 1))}</a></header>
     ${r ? `<a class="vj-card vj-remind ${r.cls}" href="${r.href}"><span class="vj-r-ico" aria-hidden="true">${r.icon}</span><div><b>${esc(r.title)}</b>${r.sub ? `<span>${esc(r.sub)}</span>` : ''}</div></a>` : ''}
+    ${(() => { const n = D.cycle ? cycleNow(D.cycle, t) : null; return n && (n.preg || n.phase === 'm' || n.phase === 'p') ? cycleBanner(D, null) : ''; })()}
     ${statsCard(D, seen)}
     ${qHome(D)}
     ${nt ? stashCard(D, nt) : ''}
@@ -652,6 +684,7 @@ async function sessionView(id) {
       <div class="vj-headr">${fun ? `<span class="vj-nutcount" id="nutc" title="Сакупљени љешници">${nutSvg(false, 24)}<b>${nDone}</b>/${all.length}</span>` : ''}<button type="button" class="vj-icon" id="freesw" aria-label="Штоперица" title="Штоперица">⏱</button></div></header>
     ${done ? `<div class="vj-card vj-donebar">✓ Урађено${s.clientDoneAt ? ' · потврђено ' + esc(fmtDateTime(s.clientDoneAt)) : ''}${fun && s.clientNuts ? ` · сакупљено ${s.clientNuts.s} 🌰${s.clientNuts.b ? ' + велики' : ''}` : ''}. Вриједности и даље можете исправити.</div>` : '<p class="vj-muted vj-tip">Упишите шта сте стварно урадили ако се разликује од плана (празно = по плану). Додирните број серије кад је урађена — екран остаје на мјесту.</p>'}
     ${st.mus ? st.mus.miniHtml() : ''}
+    ${cycleBanner(D, s)}
     <details class="vj-card vj-qcard" ${!done && qn < 6 ? 'open' : ''}><summary><h2>Упитник</h2><span class="vj-chip ${qn === 6 ? 'ok' : qn ? 'acc' : ''}">${qn === 6 ? '✓ попуњено' : qn + '/6'}</span></summary>${qForm(s, D)}</details>
     ${parts.length ? `<div class="vj-exlist-h"><h2>Вјежбе</h2><span class="vj-muted vj-small">✓ = цијела вјежба урађена · додир на назив = серије</span></div>` : ''}
     ${parts.map((p) => {
@@ -710,6 +743,7 @@ async function render() {
   if (!h.startsWith('#/t/') && timer.mode === 'offer') timer.stop();
   if (h.startsWith('#/hrana')) return renderFood(h);
   if (h === '#/muzika') return renderMusic(h);
+  if (h === '#/ciklus') return renderCycle(h);
   const m = h.match(/^#\/t\/(.+)$/), prof = h === '#/profil';
   const y = (m || prof) && st.view === h ? scrollY : 0;
   app.innerHTML = m ? await sessionView(decodeURIComponent(m[1])) : prof ? await profileView() : await homeView();
@@ -876,11 +910,21 @@ function bindSession(sid) {
     await edit('sets', id, ch); markRow(id, on);
     if (on) { showVals(id, ch); checkPR(sid, [id]); }
   }));
+  root.querySelector('#easy')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    const D = await loadAll(), s = D.sessions.find((x) => x.id === sid), on = !s?.clientEasy;
+    const cyc = on ? cycleShare(D.cycle, s?.date || today()) : null;
+    await edit('sessions', sid, { clientEasy: on ? 1 : 0, clientCycle: cyc });
+    b.classList.toggle('primary', on); b.classList.toggle('ghost', !on); b.setAttribute('aria-pressed', on); b.textContent = on ? '🪶 Лакши дан ✓' : '🪶 Данас лакше';
+    const sm = b.parentElement.querySelector('small'); if (sm) sm.textContent = on ? 'Тренер види да је данас био лакши дан.' : 'Тренер види само „лакши дан“, без разлога.';
+    toast(on ? 'Важи — данас лакше. 💕' : 'Нормалан тренинг.');
+  });
   const note = root.querySelector('#cnote');
   note.onchange = () => edit('sessions', sid, { clientNote: note.value.trim() });
   root.querySelector('#confirm')?.addEventListener('click', async () => {
-    await edit('sessions', sid, { clientNote: note.value.trim() });
     const D = await loadAll();
+    const cyc = cycleShare(D.cycle, D.sessions.find((x) => x.id === sid)?.date || today());
+    await edit('sessions', sid, { clientNote: note.value.trim(), ...(cyc ? { clientCycle: cyc } : {}) });
     const sets = D.sets.filter((x) => x.sessionId === sid);
     const open = sets.filter((x) => !x.done);
     let all = true;

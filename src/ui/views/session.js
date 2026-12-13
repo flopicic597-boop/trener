@@ -61,7 +61,7 @@ export async function render(main, [id]) {
 
   main.innerHTML = `<div class="wrap">
     <a href="#/klijent/${s.clientId}" class="muted" style="text-decoration:none">← ${esc(fullName(client))}</a>
-    <div class="phead"><div><div class="eyebrow">${esc(fullName(client))}</div><h1>Тренинг</h1><div class="muted">${fmtDateLong(s.date)}</div>${s.clientDoneAt ? `<div class="chip ok" title="Клијент је потврдио тренинг на свом телефону">📱 клијент потврдио ${fmtDateTime(s.clientDoneAt)}</div>` : ''}${s.clientNote ? `<p class="small">Порука клијента: „${esc(s.clientNote)}“</p>` : ''}${s.bodyWeightKg || cleanNuts(s.clientNuts) ? `<div class="row" style="gap:6px;margin-top:4px">${s.bodyWeightKg ? `<span class="chip" title="Унијела/унио клијент у упитнику">⚖️ ${fmtNum(s.bodyWeightKg)} kg</span>` : ''}${cleanNuts(s.clientNuts) ? `<span class="chip" title="Мали = урађена серија, велики = комплетан тренинг">🌰 ${s.clientNuts.s}${s.clientNuts.b ? ' + велики' : ''}</span>` : ''}</div>` : ''}</div>
+    <div class="phead"><div><div class="eyebrow">${esc(fullName(client))}</div><h1>Тренинг</h1><div class="muted">${fmtDateLong(s.date)}</div>${s.clientDoneAt ? `<div class="chip ok" title="Клијент је потврдио тренинг на свом телефону">📱 клијент потврдио ${fmtDateTime(s.clientDoneAt)}</div>` : ''}${s.clientNote ? `<p class="small">Порука клијента: „${esc(s.clientNote)}“</p>` : ''}${s.bodyWeightKg || cleanNuts(s.clientNuts) || s.clientEasy || s.clientCycle ? `<div class="row" style="gap:6px;margin-top:4px">${s.clientEasy ? '<span class="chip warn" title="Клијент је означио да је данас лакши дан">🪶 лакши дан</span>' : ''}${cycleChip(s.clientCycle)}${s.bodyWeightKg ? `<span class="chip" title="Унијела/унио клијент у упитнику">⚖️ ${fmtNum(s.bodyWeightKg)} kg</span>` : ''}${cleanNuts(s.clientNuts) ? `<span class="chip" title="Мали = урађена серија, велики = комплетан тренинг">🌰 ${s.clientNuts.s}${s.clientNuts.b ? ' + велики' : ''}</span>` : ''}</div>` : ''}</div>
       <div class="row"><button class="btn" data-act="copy">Копирај…</button><button class="btn" data-act="tpl">Сачувај као програм</button><button class="btn danger" data-act="del">Обриши</button></div></div>
 
     ${activeInjuries(client).length ? `<div class="banner bad"><div><b>Активне повреде/ограничења:</b> ${activeInjuries(client).map((i) => esc(i.area) + (i.note ? ' — ' + esc(i.note) : '')).join('; ')}</div></div>` : ''}
@@ -461,4 +461,13 @@ async function checkRecord(set) {
   if (!sets.length) return; // први пут — нема са чиме поредити
   const best = Math.max(0, ...sets.map((x) => e1rm(x.weightKg, x.reps) || 0));
   if (best > 0 && now > best + 0.01) toast(`🏆 Нови рекорд: ${ctx.exMap.get(set.exerciseId)?.name || ''} — процијењени 1RM ${fmtNum(now, 1)} kg (прије ${fmtNum(best, 1)} kg)`);
+}
+
+/** Фаза циклуса / седмица трудноће — само ако је клијент сам укључио дијељење */
+function cycleChip(v) {
+  if (typeof v !== 'string') return '';
+  const m = v.match(/^preg(\d+)$/);
+  if (m) return `<span class="chip acc" title="Клијент дијели податак о трудноћи">🤰 ${Number(m[1])}. седмица трудноће</span>`;
+  const P = { m: '🩸 менструација', f: '🌱 фоликуларна фаза', o: '🌸 овулација', l: '🌙 лутеална фаза', p: '☁️ ПМС дани' };
+  return P[v] ? `<span class="chip" title="Фаза циклуса (клијент дијели)">${P[v]}</span>` : '';
 }

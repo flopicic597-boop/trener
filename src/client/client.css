@@ -432,3 +432,65 @@ body.vj-pink #vj-peek{background:linear-gradient(180deg,#fff4f8,#ffe9f1)}
 .vj-shoplist li.got .vj-box{background:#34a46a;border-color:#34a46a}
 .vj-shoplist li.got .vj-sname,.vj-shoplist li.got b{text-decoration:line-through;opacity:.5}
 .vj-shopbtns{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+
+/* ---------------- 🌸 циклус ---------------- */
+.cy-priv{margin:-4px 0 10px}
+.cy-now{display:flex;align-items:center;gap:14px}
+.cy-ring{flex:0 0 84px;height:84px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:conic-gradient(var(--accent) 0 100%);color:#fff;box-shadow:var(--glow)}
+.cy-ring b{font:800 30px/1 var(--f-display)}
+.cy-ring span{font-size:12px;opacity:.9}
+.cy-now.cy-m .cy-ring{background:linear-gradient(140deg,#ff6b8b,#d6325a)}
+.cy-now.cy-f .cy-ring{background:linear-gradient(140deg,#7fd3a0,#34a46a)}
+.cy-now.cy-o .cy-ring{background:linear-gradient(140deg,#f6a5d0,#c94f9a)}
+.cy-now.cy-l .cy-ring{background:linear-gradient(140deg,#a99af0,#6a55c9)}
+.cy-now.cy-p .cy-ring{background:linear-gradient(140deg,#b9a7c4,#83709a)}
+.cy-nowt{display:flex;flex-direction:column;gap:3px}
+.cy-nowt b{font:700 19px var(--f-display)}
+.cy-nowt span{color:var(--muted);font-size:14px}
+.cy-main{margin:0 0 12px}
+.cy-main .vj-btn{width:100%}
+.cy-sym{display:flex;flex-wrap:wrap;gap:6px}
+.cy-sym button{padding:9px 12px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);color:var(--fg);font-size:14px;font-weight:600;min-height:40px}
+.cy-sym button.on{background:var(--accent);border-color:transparent;color:#fff}
+.cy-calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cy-calh b{font:700 17px var(--f-display);text-transform:capitalize}
+.cy-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cy-dow span{text-align:center;font-size:12px;color:var(--muted);font-weight:700}
+.cy-grid button{position:relative;aspect-ratio:1;border-radius:50%;border:0;background:transparent;font-size:15px;font-weight:600;color:var(--fg)}
+.cy-grid button.fut{color:var(--muted)}
+.cy-grid button.fe{background:#efe8ff}
+.cy-grid button.ov{background:#d9c9ff;color:#4b2fa8}
+.cy-grid button.pr{border:2px dashed #ff6b8b;color:#d6325a}
+.cy-grid button.bl{background:#ff6b8b;color:#fff}
+.cy-grid button.today{box-shadow:0 0 0 2px var(--fg) inset}
+.cy-grid button.sel{outline:3px solid var(--accent);outline-offset:1px}
+.cy-grid button i{position:absolute;bottom:4px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--accent)}
+.cy-grid button.bl i{background:#fff}
+.cy-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px;color:var(--muted)}
+.cy-leg i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-2px}
+.cy-leg i.bl{background:#ff6b8b}.cy-leg i.pr{border:2px dashed #ff6b8b}.cy-leg i.fe{background:#efe8ff;border:1px solid #d9c9ff}.cy-leg i.ov{background:#d9c9ff}
+.cy-sel{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--surface-2);font-size:14px}
+.cy-selbtn{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.cy-share{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.cy-share input{width:22px;height:22px;flex:0 0 auto;margin-top:1px}
+.vj-macros .wide2{grid-column:span 2}
+.cy-pbig{text-align:center;margin:4px 0 8px}
+.cy-pbig b{display:block;font:800 52px/1 var(--f-display);color:var(--accent)}
+.cy-pbig span{color:var(--muted)}
+.cy-preg .vj-bar{margin-bottom:12px}
+.cy-size{text-align:center;font-size:16px}
+.cy-preg .vj-btn{width:100%;margin-top:8px}
+.cy-pcard{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none}
+.cy-pcard>div{flex:1;display:flex;flex-direction:column}
+.cy-pcard small{color:var(--muted);font-size:12px}
+.cy-pico{font-size:34px}
+.cy-pcard em,.cy-bh em{font-style:normal;font-size:24px;color:var(--muted)}
+.cy-banner{border-left:5px solid #ff6b8b}
+.cy-banner.preg{border-left-color:#8b6fe0}
+.cy-banner.cy-f{border-left-color:#34a46a}.cy-banner.cy-o{border-left-color:#c94f9a}.cy-banner.cy-l{border-left-color:#6a55c9}.cy-banner.cy-p{border-left-color:#83709a}
+.cy-bh{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.cy-bh span{font-size:24px}
+.cy-bh b{flex:1;font:700 16px var(--f-display)}
+.cy-banner p{margin:8px 0;font-size:14px;line-height:1.45}
+.cy-bt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cy-bt small{flex:1;min-width:140px;color:var(--muted);font-size:12px}

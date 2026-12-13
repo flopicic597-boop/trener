@@ -59,6 +59,8 @@ export function validateClientCheckin(s) {
   if (has(s.mood) && !(Number.isInteger(s.mood) && s.mood >= 1 && s.mood <= 5)) return 'Расположење: 1 до 5.';
   if (has(s.sleep) && !(typeof s.sleep === 'number' && s.sleep >= 0 && s.sleep <= 24)) return 'Сан: 0 до 24 сата.';
   if (has(s.bodyWeightKg) && !(typeof s.bodyWeightKg === 'number' && s.bodyWeightKg >= 20 && s.bodyWeightKg <= 400)) return 'Тјелесна маса: 20 до 400 kg.';
+  if (has(s.clientEasy) && s.clientEasy !== 0 && s.clientEasy !== 1) return 'Лакши дан: 0 или 1.';
+  if (has(s.clientCycle) && !(typeof s.clientCycle === 'string' && /^([mfolp]|preg([0-9]|[1-3][0-9]|4[0-4]))$/.test(s.clientCycle))) return 'Фаза циклуса није исправна.';
   return '';
 }
 

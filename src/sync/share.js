@@ -22,7 +22,7 @@ export const SHARE_DAYS_BACK = 120; // колико старих тренинг�
 const KEEP = {
   clients: ['id', 'firstName', 'vjFun', 'vjGoal', 'vjDone', 'vjPts', 'vjFood', 'sex', 'birthDate', 'heightCm', 'activity', 'vjGoalDir', 'createdAt', 'updatedAt', 'deleted'],
   exercises: ['id', 'name', 'category', 'type', 'videoUrl', 'createdAt', 'updatedAt', 'deleted'],
-  sessions: ['id', 'clientId', 'date', 'time', 'programName', 'status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes', 'createdAt', 'updatedAt', 'deleted'],
+  sessions: ['id', 'clientId', 'date', 'time', 'programName', 'status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes', 'clientEasy', 'clientCycle', 'createdAt', 'updatedAt', 'deleted'],
   sessionExercises: ['id', 'sessionId', 'exerciseId', 'position', 'note', 'createdAt', 'updatedAt', 'deleted'],
   sets: ['id', 'sessionId', 'sessionExerciseId', 'exerciseId', 'position', 'planReps', 'planWeightKg', 'planDurationSec', 'planDistanceKm', 'planZone',
     'reps', 'weightKg', 'durationSec', 'distanceKm', 'avgHr', 'zone', 'tempo', 'restSec', 'done', 'createdAt', 'updatedAt', 'deleted'],
@@ -36,7 +36,7 @@ export const SHARE_TABLES = Object.keys(KEEP);
 /** Поља која клијент смије да мијења */
 export const CLIENT_FIELDS = {
   sets: ['done', 'reps', 'weightKg', 'durationSec', 'distanceKm', 'avgHr', 'zone'],
-  sessions: ['status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes'],
+  sessions: ['status', 'energy', 'soreness', 'stress', 'mood', 'sleep', 'bodyWeightKg', 'clientNote', 'clientDoneAt', 'clientNuts', 'clientExNotes', 'clientEasy', 'clientCycle'],
 };
 const CLIENT_STATUS = ['planned', 'active', 'done'];
 

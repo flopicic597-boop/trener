@@ -814,21 +814,21 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 
 /* ---------- клијенти: картице ---------- */
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.ccard{position:relative;background:var(--card,#0f1626);border:1px solid var(--line,#22304a);border-left:4px solid var(--line,#22304a);border-radius:16px;padding:14px 14px 12px;cursor:pointer;display:flex;flex-direction:column;gap:12px;transition:transform .12s,border-color .12s,box-shadow .12s}
+.ccard{position:relative;background:var(--surface);border:1px solid var(--line-2);border-left:4px solid var(--line-2);border-radius:16px;padding:14px 14px 12px;cursor:pointer;display:flex;flex-direction:column;gap:12px;transition:transform .12s,border-color .12s,box-shadow .12s}
 .ccard:hover,.ccard:focus-visible{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 45%,transparent);box-shadow:0 6px 22px rgba(0,0,0,.25);outline:none}
-.ccard.m-ok{border-left-color:#34d399}.ccard.m-warn{border-left-color:#f5c542}.ccard.m-bad{border-left-color:#f87171}
+.ccard.m-ok{border-left-color:var(--ok)}.ccard.m-warn{border-left-color:var(--warn)}.ccard.m-bad{border-left-color:var(--bad)}
 .cc-top{display:flex;align-items:center;gap:12px}
 .cc-top .grow{min-width:0}
 .cc-top b{display:block;font-size:17px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cc-top small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cc-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.cc-stats>div{background:color-mix(in srgb,var(--text,#fff) 4%,transparent);border-radius:10px;padding:7px 8px;min-width:0}
+.cc-stats>div{background:color-mix(in srgb,var(--fg) 4%,transparent);border-radius:10px;padding:7px 8px;min-width:0}
 .cc-stats small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .cc-stats b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cc-stats .ok b{color:#34d399}.cc-stats .warn b{color:#f5c542}.cc-stats .bad b{color:#f87171}.cc-stats .muted b{color:var(--muted);font-weight:500}
+.cc-stats .ok b{color:var(--ok)}.cc-stats .warn b{color:var(--warn)}.cc-stats .bad b{color:var(--bad)}.cc-stats .muted b{color:var(--muted);font-weight:500}
 .cc-foot{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted)}
-.cc-foot b{color:var(--text)}
-.cfilters .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:color-mix(in srgb,var(--text,#fff) 10%,transparent);font-size:12px;text-align:center}
+.cc-foot b{color:var(--fg)}
+.cfilters .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:color-mix(in srgb,var(--fg) 10%,transparent);font-size:12px;text-align:center}
 .cfilters .hot:not(.on) .cnt{background:#f5c542;color:#1a1300}
 .sortbtn{background:none;border:0;padding:2px 0;color:var(--muted);font:inherit;cursor:pointer;text-decoration:underline dotted}
 .sortbtn.on{color:var(--accent);font-weight:700;text-decoration:none}
@@ -838,3 +838,127 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .cfilters::-webkit-scrollbar{display:none}
 .cfilters .qchip{flex:none;white-space:nowrap}
 .csort{justify-content:space-between;flex-wrap:wrap;gap:6px}
+
+/* ================================================================== */
+/* 🪵 Дрвене теме (1.20): свијетли храст, димљени храст, тамни орах.  */
+/* Шара дрвета је SVG шум (развучен водоравно = годови), без слика.   */
+/* ================================================================== */
+:root[data-wood]{
+  --gridline:transparent; --f-display:"Georgia","Iowan Old Style","Palatino Linotype",serif;
+  --k-noge:#b5452f; --k-leda:#3f6f9a; --k-grudi:#b9851c; --k-ramena:#4f7d43; --k-ruke:#7b5a9c; --k-core:#7a6a58; --k-kardio:#2f8a8a; --k-mob:#4f8fb0;
+}
+:root[data-theme="hrast"]{
+  --bg:#c9a06a; --surface:rgba(255,250,241,.93); --surface-solid:#fffaf1; --surface-2:#f6ebd9; --line:#e6d3b5; --line-2:#d2b68d;
+  --fg:#2b1d10; --muted:#6b5236; --faint:#9c8466;
+  --accent:#8a5a2b; --accent-2:#b0773a; --accent-fg:#fffaf1; --accent-soft:#f1e1c8;
+  --grad:linear-gradient(120deg,#7a4e22 0%,#9c6a35 55%,#b98a4c 100%);
+  --glow:0 4px 14px rgba(90,55,20,.22);
+  --ok:#3f7d3a; --ok-soft:#e3efd6; --warn:#9a5c00; --warn-soft:#f8e6c4; --bad:#b0352c; --bad-soft:#f7dcd5;
+  --side-bg:linear-gradient(180deg,#4a321e,#3d2a1a); --side-fg:#f6e7cf; --side-muted:#cdb08a; --side-hover:rgba(246,231,207,.1);
+  --wood-base:#c9a06a; --wood-a:.30; --wood-tint:.45 .27 .10;
+  color-scheme:light;
+}
+:root[data-theme="dimljeni"]{
+  --bg:#5b4b3c; --surface:rgba(62,51,41,.9); --surface-solid:#3e3329; --surface-2:rgba(80,66,53,.85); --line:rgba(233,210,175,.14); --line-2:rgba(233,210,175,.26);
+  --fg:#f3e9dc; --muted:#c9b8a2; --faint:#968470;
+  --accent:#d9b57c; --accent-2:#c48f55; --accent-fg:#2a2017; --accent-soft:rgba(217,181,124,.16);
+  --grad:linear-gradient(120deg,#e3c38e 0%,#d3a468 55%,#bf8547 100%);
+  --glow:0 4px 16px rgba(0,0,0,.28);
+  --ok:#8fcf7f; --ok-soft:rgba(143,207,127,.14); --warn:#f0b955; --warn-soft:rgba(240,185,85,.14); --bad:#f08a7a; --bad-soft:rgba(240,138,122,.15);
+  --side-bg:linear-gradient(180deg,#3a2f25,#2f261e); --side-fg:#f3e9dc; --side-muted:#bfa98d; --side-hover:rgba(243,233,220,.08);
+  --wood-base:#5b4b3c; --wood-a:.38; --wood-tint:.16 .12 .08;
+  color-scheme:dark;
+}
+:root[data-theme="orah"]{
+  --bg:#3a2516; --surface:rgba(50,33,21,.9); --surface-solid:#322115; --surface-2:rgba(70,47,30,.82); --line:rgba(235,195,140,.15); --line-2:rgba(235,195,140,.28);
+  --fg:#f7ead7; --muted:#d2b897; --faint:#9c8366;
+  --accent:#e0a95f; --accent-2:#c9783a; --accent-fg:#23160c; --accent-soft:rgba(224,169,95,.16);
+  --grad:linear-gradient(120deg,#f0c27a 0%,#e0a95f 50%,#c9783a 100%);
+  --glow:0 0 0 1px rgba(224,169,95,.22),0 6px 20px rgba(0,0,0,.35);
+  --ok:#93d488; --ok-soft:rgba(147,212,136,.13); --warn:#f4bf5c; --warn-soft:rgba(244,191,92,.13); --bad:#f2907f; --bad-soft:rgba(242,144,127,.14);
+  --side-bg:linear-gradient(180deg,#2a1a0f,#1f140c); --side-fg:#f7ead7; --side-muted:#c9a67a; --side-hover:rgba(247,234,215,.08);
+  --wood-base:#3a2516; --wood-a:.5; --wood-tint:.09 .05 .02;
+  color-scheme:dark;
+}
+:root[data-wood] body{
+  background-color:var(--wood-base);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.24 0 0 0 0 0.13 0 0 0 0 0.04 0 0 0 1.1 -0.32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    linear-gradient(180deg,rgba(255,255,255,.06),rgba(0,0,0,.08));
+  background-size:700px 700px,auto;
+}
+:root[data-theme="orah"] body,:root[data-theme="dimljeni"] body{background-blend-mode:multiply,normal}
+/* картице као углачане даске: топла сјенка уместо неон сјаја */
+:root[data-wood] .card{box-shadow:0 1px 0 rgba(255,255,255,.35) inset,0 6px 18px rgba(40,22,8,.16);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-theme="orah"] .card,:root[data-theme="dimljeni"] .card{box-shadow:0 1px 0 rgba(255,230,190,.06) inset,0 8px 22px rgba(0,0,0,.35)}
+:root[data-wood] h1{letter-spacing:.02em;text-transform:none;font-weight:700}
+:root[data-wood] h2,:root[data-wood] h3{letter-spacing:.03em}
+:root[data-wood] .tabs a.on{text-shadow:none}
+/* наслов странице стоји на дрвету — свијетао и читљив на свакој дрвеној теми */
+:root[data-theme="hrast"] .wrap>.phead h1{background:none;color:#2b1a0b;text-shadow:0 1px 0 rgba(255,240,215,.55)}
+:root[data-theme="hrast"] .wrap>.phead .eyebrow{color:#3d2812}
+:root[data-theme="hrast"] .wrap>.phead .muted,:root[data-theme="hrast"] .wrap>p.muted{color:#3d2812}
+:root[data-wood] .side{box-shadow:0 2px 12px rgba(20,10,3,.35)}
+:root[data-wood] .tabbar .on{color:var(--accent)}
+:root[data-theme="hrast"] .tabbar .on{color:#7a4e22}
+:root[data-wood] .tabbar .on .ico{filter:none}
+:root[data-wood] .sheet-grid a.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+:root[data-wood] .sheet-grid a.on .ico{color:var(--accent)}
+
+/* избор дрвета у „Изглед“ */
+.woods{display:grid;gap:10px}
+.wood{all:unset;cursor:pointer;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border-radius:14px;border:2px solid var(--line-2);background:var(--surface-2)}
+.wood.on{border-color:var(--accent);box-shadow:var(--glow)}
+.wood span{display:flex;flex-direction:column;min-width:0}
+.wood small{color:var(--muted);font-size:13px;line-height:1.3}
+.wood-sw{position:relative;width:64px;height:48px;border-radius:10px;flex:none;background:var(--w) repeating-linear-gradient(176deg,rgba(0,0,0,.14) 0 2px,transparent 2px 7px,rgba(255,255,255,.08) 7px 8px,transparent 8px 13px);background-blend-mode:multiply;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.wood-sw b{position:absolute;left:12px;right:12px;top:12px;bottom:10px;border-radius:5px;background:var(--c);box-shadow:0 2px 5px rgba(0,0,0,.3)}
+.wood-sw b::after{content:"";position:absolute;left:6px;top:7px;width:18px;height:5px;border-radius:3px;background:var(--a)}
+
+/* свајп између картица: сусједна страница улази са стране */
+#sw-peek{position:fixed;left:0;width:100%;bottom:0;overflow:hidden;z-index:29;pointer-events:none;background-color:var(--bg);background-image:inherit;box-shadow:0 0 28px rgba(0,0,0,.18)}
+:root[data-wood] #sw-peek{background-color:var(--wood-base)}
+.sw-ghost{min-height:140px;opacity:.6}
+
+/* ================================================================== */
+/* iPhone Air и уски телефони (до 640 px): ништа не смије да изађе ван */
+/* екрана — табеле се сабијају и ломе ред, извјештаји прелазе у колону */
+/* ================================================================== */
+@media (max-width:640px){
+  .main{overflow-wrap:break-word}
+  .main .wrap{min-width:0}
+  .paper{padding:16px 14px;gap:12px}
+  .paper .tbl,.tscroll .tbl{font-size:13.5px}
+  .paper .tbl th,.tscroll .tbl th{white-space:normal;font-size:10.5px;letter-spacing:.03em;padding:6px 6px;line-height:1.25;vertical-align:bottom}
+  .paper .tbl td,.tscroll .tbl td{padding:7px 6px}
+  .paper .tbl td:first-child,.tscroll .tbl td:first-child{overflow-wrap:anywhere}
+  .tscroll{margin:0 -2px}
+  /* мјесечни извјештај */
+  .doc{padding:16px 12px!important}
+  .doc-head{flex-wrap:wrap;gap:10px}
+  .doc-head h1{font-size:21px}
+  .doc-meta{align-items:flex-start;text-align:left;flex-basis:100%}
+  .doc-kpis{grid-template-columns:repeat(3,1fr)}
+  .doc-kpis>div{border-top:1px solid var(--line);padding:9px 6px}
+  .doc-kpis>div:nth-child(3n+1){border-left:0}
+  .doc-kpis .k{font-size:18px}
+  .doc .dt{font-size:12px}
+  .doc .dt th{font-size:9.5px;letter-spacing:.03em;padding:5px 4px;white-space:normal}
+  .doc .dt td{padding:5px 4px}
+  .doc .dt .u{width:auto}
+  .doc-hint{white-space:normal}
+}
+@media (max-width:640px){
+  /* серије у уређивачу програма: поља у један ред, „Копија“ и ✕ испод — без помјерања у страну */
+  .tscroll:has(>.ptbl){overflow:visible;margin:0}
+  .ptbl,.ptbl thead,.ptbl tbody{display:block}
+  .ptbl tr{display:grid;grid-template-columns:24px repeat(4,minmax(0,1fr));gap:6px;align-items:center;padding:8px 8px;border-bottom:1px solid var(--line)}
+  .ptbl.c3 tr{grid-template-columns:24px repeat(3,minmax(0,1fr))}
+  .ptbl th,.ptbl td{display:block;padding:0!important;border:0!important;background:none!important;min-width:0}
+  .ptbl thead tr{padding-bottom:4px}
+  .ptbl th:last-child:empty{display:none}
+  .ptbl .inp{min-width:0!important;padding:6px 7px;font-size:15px;min-height:42px}
+  .ptbl td:last-child{grid-column:2/-1}
+  .ptbl td:last-child .row{justify-content:flex-end}
+  .ptbl td:last-child .btn{min-height:32px}
+}

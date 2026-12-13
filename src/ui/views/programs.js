@@ -112,7 +112,7 @@ export async function renderEditor(main, [id]) {
         if (isCardio(ex)) return `<section class="card exc" style="${katStyle(ex.category)}" data-it="${idx}">${head}
           ${zoneHelp(clients.find((c) => c.id === P.clientId), today())}
           <div class="presets"><span class="lbl">Зона за све:</span>${ZONES.map((Z) => `<button class="qchip" data-allz="${Z.z}" title="${Z.name}">${Z.z}</button>`).join('')}</div>
-          <div class="tscroll"><table class="tbl"><thead><tr><th>Сер.</th><th>Трајање (мин:сек)</th><th>Удаљеност (km)</th><th>Зона (1–5)</th><th></th></tr></thead><tbody>
+          <div class="tscroll"><table class="tbl ptbl c3"><thead><tr><th>Сер.</th><th>Трајање (мин:сек)</th><th>Удаљеност (km)</th><th>Зона (1–5)</th><th></th></tr></thead><tbody>
           ${it.sets.map((s, si) => `<tr data-si="${si}"><td class="num">${si + 1}</td>
             <td><input class="inp num" style="min-width:90px" data-pf="durationSec" value="${fmtMin(s.durationSec)}" placeholder="20:00"></td>
             <td><input class="inp num" style="min-width:80px" data-pf="distanceKm" inputmode="decimal" value="${s.distanceKm === null || s.distanceKm === undefined ? '' : fmtNum(s.distanceKm)}" placeholder="по жељи"></td>
@@ -127,7 +127,7 @@ export async function renderEditor(main, [id]) {
           ${best ? bestText(ex, best).replace('<div class="small">', '<div class="small" hidden>') + (ex.type === 'load' && best.e1 ? '<div class="prev small">Празно поље кг = приједлог за унесени број понављања (из процијењеног 1RM клијента).</div>' : '') : ''}
           <div class="presets"><span class="lbl">Темпо за све:</span>${opts.tempoPresets.map((t) => `<button class="qchip" data-allt="${esc(t)}">${esc(fmtTempo(t))}</button>`).join('')}</div>
           <div class="presets"><span class="lbl">Пауза за све:</span>${opts.restPresets.map((r) => `<button class="qchip" data-allr="${r}">${r} с</button>`).join('')}</div>
-          <div class="tscroll"><table class="tbl"><thead><tr><th>Сер.</th><th>${isTime ? 'Трајање (с)' : 'Понављања'}</th><th>${ex.type === 'load' ? 'Кг' : 'Додатно кг'}</th><th>Темпо</th><th>Пауза (с)</th><th></th></tr></thead><tbody>
+          <div class="tscroll"><table class="tbl ptbl c4"><thead><tr><th>Сер.</th><th>${isTime ? 'Трајање (с)' : 'Понављања'}</th><th>${ex.type === 'load' ? 'Кг' : 'Додатно кг'}</th><th>Темпо</th><th>Пауза (с)</th><th></th></tr></thead><tbody>
           ${it.sets.map((s, si) => `<tr data-si="${si}"><td class="num">${si + 1}</td>
             <td><input class="inp num" style="min-width:80px" data-pf="${isTime ? 'durationSec' : 'reps'}" inputmode="decimal" value="${isTime ? (s.durationSec ?? '') : (s.reps ?? '')}" placeholder="${ph({ ...ex, id: it.exerciseId }, s, isTime ? 'durationSec' : 'reps')}"></td>
             <td><input class="inp num" style="min-width:80px" data-pf="weightKg" inputmode="decimal" value="${s.weightKg === null || s.weightKg === undefined ? '' : fmtNum(s.weightKg)}" placeholder="${ph({ ...ex, id: it.exerciseId }, s, 'weightKg')}"></td>

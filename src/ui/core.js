@@ -91,7 +91,14 @@ export function toast(msg, type = '') {
 }
 
 /* ---------------- изглед: тема и палета боја (по уређају) ---------------- */
-export const THEMES = { auto: 'Аутоматски', light: 'Свијетла', dark: 'Тамна' };
+export const THEMES = { auto: 'Аутоматски', light: 'Свијетла', dark: 'Тамна', hrast: 'Свијетли храст', dimljeni: 'Димљени храст', orah: 'Тамни орах' };
+/** дрвене теме: назив, опис и боје за мали узорак (дрво, картица, акценат) */
+export const WOODS = {
+  hrast: ['Свијетли храст', 'медено дрво, крем картице — најбоље на јаком свјетлу', '#c89a62', '#fffaf1', '#8a5a2b'],
+  dimljeni: ['Димљени храст', 'сиво-смеђе дрво, мекан контраст — пријатно за дуго гледање', '#6d5a48', '#4a3d31', '#d9b57c'],
+  orah: ['Тамни орах', 'тамно дрво и златни акценти — за вече и мрак', '#3e2717', '#3a2719', '#e0a95f'],
+};
+const THEME_COLOR = { hrast: '#3d2a1a', dimljeni: '#2f261e', orah: '#1f140c' };
 export const ACCENTS = {
   cyan: ['Неон цијан', '#22d3ee', '#a78bfa'], green: ['Неон зелена', '#39ff88', '#c6ff3d'],
   orange: ['Наранџаста', '#ff8a1f', '#ff2e63'], gold: ['Злато', '#f5c542', '#e8a317'], pink: ['Плава и розе', '#4d86ff', '#ff3dcb'],
@@ -105,6 +112,8 @@ export function applyLook(change = {}) {
   if (change.accent) lsSet('trener-boja', look.accent);
   const el = document.documentElement;
   if (look.theme === 'auto') el.removeAttribute('data-theme'); else el.dataset.theme = look.theme;
+  if (WOODS[look.theme]) el.dataset.wood = look.theme; else el.removeAttribute('data-wood');
+  const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = THEME_COLOR[look.theme] || '#060a13';
   if (look.accent === 'cyan') el.removeAttribute('data-accent'); else el.dataset.accent = look.accent;
   const b = document.getElementById('theme'); if (b) b.textContent = 'Тема: ' + THEMES[look.theme].toLowerCase();
   return look;

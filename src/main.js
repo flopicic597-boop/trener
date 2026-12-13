@@ -15,7 +15,7 @@ import '@fontsource/exo-2/latin-700-italic.css';
 import '@fontsource/exo-2/latin-800-italic.css';
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
-import { repo, flushSaves, hasUnsaved, ICONS, lastBackupText, toast, applyLook, getLook } from './ui/core.js';
+import { repo, flushSaves, hasUnsaved, ICONS, lastBackupText, toast, applyLook, getLook, THEMES } from './ui/core.js';
 
 /* Сваки екран се учитава тек кад се отвори (бржи први старт на телефону) */
 const VIEW = {
@@ -188,6 +188,8 @@ async function route() {
   document.querySelectorAll('[data-tab]').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
   closeMore();
   const main = document.getElementById('main');
+  snapTab(main);
+  swTab = TABBAR.some(([k]) => k === view) && !params.length ? view : '';
   // сваки приказ добија нови контејнер: закашњело освјежавање претходне странице
   // (нпр. послије чувања) уписује у одвојени елемент и не може да прекрије нову страницу
   const box = document.createElement('div');
@@ -202,7 +204,84 @@ async function route() {
     if (box.isConnected) box.innerHTML = `<div class="wrap"><div class="banner bad"><div><b>Грешка при приказу.</b><br>${esc(e.message || e)}</div></div></div>`;
   }
   window.scrollTo(0, 0);
+  if (swDone) { swDone = false; swClean(); }
+  if (swTab) setTimeout(() => snapTab(main), 1500);
 }
+
+/* ---------- свајп лијево/десно између главних картица (телефон и таблет) ----------
+   Страница прати прст, а са стране улази сусједна картица (снимак од посљедњег отварања). */
+let swTab = '', sw0 = null, swDone = false;
+const swSnap = new Map();
+function snapTab(main) {
+  if (!swTab || !main.firstElementChild) return;
+  swSnap.set(swTab, main.firstElementChild.innerHTML.replace(/\sid="[^"]*"/g, '').replace(/<(canvas|video|iframe)[\s\S]*?<\/\1>/g, ''));
+}
+const swOn = () => swTab && getComputedStyle(document.querySelector('.tabbar')).display !== 'none' && document.getElementById('more').hidden && !document.querySelector('.modal-bg');
+function peekEl(k, side) {
+  let p = document.getElementById('sw-peek');
+  if (!p) { p = document.createElement('div'); p.id = 'sw-peek'; p.className = 'main'; p.setAttribute('aria-hidden', 'true'); document.body.append(p); }
+  if (p.dataset.k !== k) {
+    p.dataset.k = k;
+    const t = TABBAR.find(([x]) => x === k);
+    p.innerHTML = swSnap.get(k) || `<div class="wrap"><div class="phead"><div><div class="eyebrow">Тренер</div><h1>${t[1]}</h1></div></div><div class="card pad sw-ghost"></div><div class="card pad sw-ghost"></div></div>`;
+  }
+  p.style.top = Math.max(0, document.querySelector('.side').getBoundingClientRect().bottom) + 'px';
+  p.dataset.side = side;
+  return p;
+}
+function swSet(dx, anim) {
+  const main = document.getElementById('main'), p = document.getElementById('sw-peek'), w = innerWidth;
+  const tr = anim ? 'transform .24s cubic-bezier(.2,.8,.2,1)' : 'none';
+  main.style.transition = tr; main.style.transform = dx ? `translateX(${dx}px)` : '';
+  if (p) { p.style.transition = tr; p.style.transform = `translateX(${(p.dataset.side === 'r' ? w : -w) + dx}px)`; }
+}
+function swClean() {
+  const main = document.getElementById('main');
+  main.style.transition = ''; main.style.transform = '';
+  document.getElementById('sw-peek')?.remove();
+}
+/** да ли прст почиње на нечему што се само помјера лијево-десно (табела, картице, графикон) */
+function scrollsX(el) {
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    if (n.matches('input, textarea, select, canvas, svg, [contenteditable], .seg, .tabs, .chips, .sheet')) return true;
+    if (n.scrollWidth > n.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
+  }
+  return false;
+}
+addEventListener('touchstart', (e) => {
+  sw0 = null;
+  if (e.touches.length !== 1 || !swOn()) return;
+  const t = e.touches[0];
+  if (t.clientX < 24 || t.clientX > innerWidth - 24) return; // ивице остају за „назад“ у Safari-ју
+  if (!e.target.closest('#main') || scrollsX(e.target)) return;
+  sw0 = { x: t.clientX, y: t.clientY, t: Date.now(), lock: '', dx: 0, i: TABBAR.findIndex(([k]) => k === swTab) };
+}, { passive: true });
+addEventListener('touchmove', (e) => {
+  if (!sw0) return;
+  const t = e.touches[0], dx = t.clientX - sw0.x, dy = t.clientY - sw0.y;
+  if (!sw0.lock) {
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    sw0.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y';
+    if (sw0.lock === 'y') { sw0 = null; return; }
+  }
+  e.preventDefault();
+  const nb = TABBAR[sw0.i + (dx < 0 ? 1 : -1)];
+  if (nb) { peekEl(nb[0], dx < 0 ? 'r' : 'l'); sw0.dx = dx; }
+  else { document.getElementById('sw-peek')?.remove(); sw0.dx = dx / 4; } // нема даље — лагани отпор
+  swSet(sw0.dx, false);
+}, { passive: false });
+addEventListener('touchend', (e) => {
+  if (!sw0) return;
+  const g = sw0; sw0 = null;
+  if (g.lock !== 'x') return;
+  const dx = e.changedTouches[0].clientX - g.x, v = Math.abs(dx) / Math.max(1, Date.now() - g.t);
+  const nb = TABBAR[g.i + (dx < 0 ? 1 : -1)];
+  if (nb && (Math.abs(dx) > innerWidth * 0.25 || (v > 0.45 && Math.abs(dx) > 40))) {
+    swSet(dx < 0 ? -innerWidth : innerWidth, true);
+    setTimeout(() => { swDone = true; location.hash = '#/' + nb[0]; }, 210);
+  } else { swSet(0, true); setTimeout(swClean, 250); }
+}, { passive: true });
+addEventListener('touchcancel', () => { if (sw0) { sw0 = null; swSet(0, true); setTimeout(swClean, 250); } }, { passive: true });
 
 async function refreshBackupInfo() {
   const t = await lastBackupText();
@@ -238,8 +317,8 @@ function setupMore() {
 
 function theme() {
   applyLook();
-  const order = ['auto', 'light', 'dark'];
-  document.getElementById('theme').onclick = () => { const cur = getLook().theme; applyLook({ theme: order[(order.indexOf(cur) + 1) % 3] }); };
+  const order = Object.keys(THEMES);
+  document.getElementById('theme').onclick = () => { const cur = getLook().theme; applyLook({ theme: order[(order.indexOf(cur) + 1) % order.length] }); };
 }
 
 /* Нова верзија: никад се не освјежава сама. Корисник бира тренутак, а дугме чека да се сачува сав унос. */

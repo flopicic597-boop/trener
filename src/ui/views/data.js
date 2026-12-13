@@ -1,5 +1,5 @@
 // Подаци: резервна копија (JSON), увоз са спајањем, CSV, снимци, пробни подаци, изборне вриједности.
-import { repo, db, save, flushSaves, confirmDlg, toast, openModal, closeModal, fullName, THEMES, ACCENTS, getLook, applyLook } from '../core.js';
+import { repo, db, save, flushSaves, confirmDlg, toast, openModal, closeModal, fullName, THEMES, WOODS, ACCENTS, getLook, applyLook } from '../core.js';
 import { esc, fmtDateTime, fmtNum, parseNum, daysBetween, today } from '../../lib/util.js';
 import { exportBackup, validateBackup, analyzeImport, applyImport, createSnapshot, replaceAll, backupFileName, describeRecord, TABLE_LABEL, APP_VERSION, FORMAT_VERSION } from '../../io/backup.js';
 import { SCHEMA_VERSION } from '../../data/db.js';
@@ -30,8 +30,9 @@ export async function render(main) {
     <section class="card pad stack" id="look">
       <h2>Изглед</h2>
       <p class="small">Боје и тема важе за овај уређај (таблет и рачунар бирате посебно) и не утичу на податке.</p>
-      <div class="field"><span class="lbl">Тема</span><div class="seg">${Object.entries(THEMES).map(([k, v]) => `<button data-theme-set="${k}" class="${getLook().theme === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
-      <div class="field"><span class="lbl">Боје</span><div class="swatches">${Object.entries(ACCENTS).map(([k, [name, c1, c2]]) => `<button class="swatch ${getLook().accent === k ? 'on' : ''}" data-accent-set="${k}"><i style="background:linear-gradient(135deg,${c1},${c2})"></i>${name}</button>`).join('')}</div></div>
+      <div class="field"><span class="lbl">Тема</span><div class="seg">${Object.entries(THEMES).filter(([k]) => !WOODS[k]).map(([k, v]) => `<button data-theme-set="${k}" class="${getLook().theme === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+      <div class="field"><span class="lbl">🪵 Дрво</span><div class="woods">${Object.entries(WOODS).map(([k, [name, desc, wood, card, acc]]) => `<button class="wood ${getLook().theme === k ? 'on' : ''}" data-theme-set="${k}"><i class="wood-sw" style="--w:${wood};--c:${card};--a:${acc}"><b></b></i><span><b>${name}</b><small>${desc}</small></span></button>`).join('')}</div></div>
+      <div class="field"><span class="lbl">Боје ${'<small class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">(за свијетлу и тамну тему)</small>'}</span><div class="swatches">${Object.entries(ACCENTS).map(([k, [name, c1, c2]]) => `<button class="swatch ${getLook().accent === k ? 'on' : ''}" data-accent-set="${k}"><i style="background:linear-gradient(135deg,${c1},${c2})"></i>${name}</button>`).join('')}</div></div>
     </section>
 
     <section class="card pad stack">

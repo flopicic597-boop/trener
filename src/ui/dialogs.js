@@ -10,27 +10,31 @@ const stepHint = (e) => { if (!e.name) return 'аутоматски'; const c = 
 export async function pickExercise(onPick, { title = 'Изабери вјежбу' } = {}) {
   const [all, opts] = await Promise.all([repo.listExercises(), repo.getOptions()]);
   const st = { q: '', kat: '', fam: '', mg: '' };
+  // на телефону тастатура се не отвара сама: прво се види листа, претрага на додир
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
   const m = openModal({
     title, wide: true,
-    body: `<div class="toolbar"><div class="grow field"><label for="exq">Претрага</label><input id="exq" class="inp" type="search" placeholder="нпр. чучањ, cucanj, потисак" autofocus autocomplete="off"></div>
+    body: `<div class="toolbar"><div class="grow field"><label for="exq">Претрага</label><input id="exq" class="inp" type="search" placeholder="нпр. чучањ, cucanj, потисак" ${touch ? '' : 'autofocus'} autocomplete="off" enterkeyhint="search"></div>
       <button class="btn" id="exnew">+ Нова вјежба</button></div>
       <div class="chips" id="exf"><span class="lbl">Партија:</span><button class="qchip on" data-f="">Све</button>${[...MUSCLE_FAMILIES.map(([x]) => x), 'Кардио', 'Мобилност'].map((k) => `<button class="qchip" data-f="${esc(k)}">${esc(k)}</button>`).join('')}</div>
       <div class="chips" id="exm" hidden></div>
-      <div class="list card" id="exl" style="max-height:52vh;overflow:auto"></div>`,
+      <div class="list card pick-list" id="exl"></div>`,
   });
+  m.querySelector('.modal').classList.add('pick-modal');
   const draw = () => {
     const q = normSearch(st.q);
     const grp = (e) => muscleOf(e) || (e.category === 'Кардио' || e.category === 'Мобилност' ? e.category : null);
     const fam = (e) => familyOf(grp(e)) || grp(e);
     const list = all.filter((e) => (!st.fam || fam(e) === st.fam) && (!st.mg || grp(e) === st.mg) && (!q || normSearch(e.name).includes(q)));
     m.querySelector('#exl').innerHTML = list.length
-      ? list.map((e) => `<button class="litem" style="all:unset;display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);min-height:56px;cursor:pointer" data-id="${e.id}">
-          <span class="grow" style="flex:1"><b>${esc(e.name)}</b> ${grp(e) ? `<span class="chip mg">${esc(grp(e))}</span>` : `<span class="chip bad">без мишићне групе</span>`}</span>
+      ? list.map((e) => `<button type="button" class="pick-it" data-id="${e.id}">
+          <span class="grow"><b>${esc(e.name)}</b> ${grp(e) ? `<span class="chip mg">${esc(grp(e))}</span>` : `<span class="chip bad">без мишићне групе</span>`}</span>
           <span class="chip muted">${TYPE_SHORT[e.type]}</span></button>`).join('')
       : '<p class="empty">Нема вјежби за ову претрагу. Додајте нову дугметом „+ Нова вјежба“.</p>';
   };
   draw();
-  m.querySelector('#exq').oninput = (e) => { st.q = e.target.value; draw(); };
+  let qT; // претрага се црта кад куцање застане, не на сваки знак
+  m.querySelector('#exq').oninput = (e) => { st.q = e.target.value; clearTimeout(qT); qT = setTimeout(draw, 140); };
   const subs = m.querySelector('#exm');
   m.querySelectorAll('#exf .qchip').forEach((b) => (b.onclick = () => {
     st.fam = b.dataset.f; st.mg = '';

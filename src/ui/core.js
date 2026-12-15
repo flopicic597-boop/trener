@@ -64,10 +64,11 @@ export function openModal({ title, body, foot = '', wide = false, onClose }) {
     <div class="mb">${body}</div>${foot ? `<div class="mf">${foot}</div>` : ''}</div>`;
   modalEl.addEventListener('click', (e) => { if (e.target === modalEl || e.target.closest('[data-close]')) { closeModal(); onClose?.(); } });
   document.body.appendChild(modalEl);
+  document.documentElement.classList.add('modal-open'); // stranica iza prozora se ne skroluje (iPhone)
   const f = modalEl.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 30);
   return modalEl;
 }
-export function closeModal() { if (modalEl) { modalEl.remove(); modalEl = null; } }
+export function closeModal() { if (modalEl) { modalEl.remove(); modalEl = null; } document.documentElement.classList.remove('modal-open'); }
 
 export function confirmDlg(message, { okText = 'Потврди', danger = false, title = 'Потврда' } = {}) {
   return new Promise((resolve) => {

@@ -1296,3 +1296,18 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .mpdf.one .mp-fig .nm{font-size:22px}.mpdf.one .mp-fig .wk{font-size:21px}.mpdf.one .mp-fig .pc{font-size:20px}
 .mp-bio{color:var(--ink);font-weight:600}
 .mp-sep{color:var(--mut)}
+
+/* прозор изнад странице: страница иза се не помјера, скрол остаје у прозору (iPhone) */
+html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
+.modal-bg,.modal .mb{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.pick-list{max-height:52vh;overflow:auto;overscroll-behavior:contain}
+.pick-it{all:unset;box-sizing:border-box;width:100%;display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);min-height:56px;cursor:pointer;touch-action:manipulation}
+.pick-it .grow{flex:1}
+@media (max-width:640px){
+  /* без замућења позадине: на iPhone-у блокира додир и скрол испод дугачких страница */
+  .modal-bg{-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden}
+  /* избор вјежбе: само једна листа се скролује (тијело прозора), без угњеждених скролова */
+  .pick-modal{height:92dvh}
+  .pick-modal .mb{flex:1;min-height:0}
+  .pick-list{max-height:none;overflow:visible}
+}

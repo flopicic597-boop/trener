@@ -1320,8 +1320,8 @@ html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
 @media (max-width:640px){.brand .wm{height:30px}.brand small{display:none!important}}
 /* икона на почетној страници „Данас“ */
 .today-head{display:flex;align-items:center;gap:14px}
-.today-head .hicon{height:92px;width:auto;border-radius:8px;flex:none;border:1px solid rgba(212,160,23,.55);box-shadow:0 4px 14px rgba(0,0,0,.35)}
-@media (max-width:640px){.today-head .hicon{height:76px}}
+.today-head .hicon{height:160px;width:auto;border-radius:8px;flex:none;border:1px solid rgba(212,160,23,.55);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+@media (max-width:640px){.today-head .hicon{height:128px}}
 
 /* Тема „Athos“: црно-злато, у бојама логоа */
 :root[data-theme="athos"]{

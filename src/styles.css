@@ -1338,3 +1338,7 @@ html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
   --k-noge:#ff6b81; --k-leda:#60a5fa; --k-grudi:#fcd34d; --k-ramena:#34e3a0; --k-ruke:#c4a1ff; --k-core:#c2b59b; --k-kardio:#22d3ee; --k-mob:#7dd3fc;
   color-scheme:dark;
 }
+/* Тема Athos: икона Богородице као тиха позадина цијеле апликације (иза садржаја) */
+:root[data-theme="athos"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url('./img/ikona-bogorodica.jpg') center/contain no-repeat;opacity:.16}
+@media (min-width:1024px){:root[data-theme="athos"] body::before{left:220px}}
+@media print{:root[data-theme="athos"] body::before{display:none}}

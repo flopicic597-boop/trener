@@ -1325,20 +1325,21 @@ html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
 
 /* Тема „Athos“: црно-злато, у бојама логоа */
 :root[data-theme="athos"]{
-  --bg:#050403; --surface:rgba(22,18,12,.86); --surface-solid:#15110b; --surface-2:rgba(34,28,18,.78); --line:rgba(227,165,43,.15); --line-2:rgba(227,165,43,.30);
-  --fg:#f6f1e7; --muted:#b9ab8f; --faint:#7d715c;
-  --p1:#e3a52b; --pm:#f0bd4f; --p2:#f8d98a;
-  --accent:#e3a52b; --accent-2:#f8d98a; --accent-fg:#0a0703; --accent-soft:rgba(227,165,43,.13);
-  --grad:linear-gradient(120deg,#f8d98a 0%,#e3a52b 50%,#c98a17 100%);
-  --glow:0 0 0 1px rgba(227,165,43,.28),0 8px 26px rgba(227,165,43,.18);
-  --ok:#5fd39a; --ok-soft:rgba(95,211,154,.12); --warn:#f5b942; --warn-soft:rgba(245,185,66,.12); --bad:#f2727f; --bad-soft:rgba(242,114,127,.13);
-  --side-bg:rgba(0,0,0,.92); --side-fg:#f6f1e7; --side-muted:#a8987a; --side-hover:rgba(227,165,43,.12);
-  --page-glow:radial-gradient(1100px 650px at -10% -15%,rgba(227,165,43,.10),transparent 60%),radial-gradient(1000px 700px at 115% 115%,rgba(227,165,43,.07),transparent 60%);
-  --gridline:rgba(227,165,43,.035);
-  --k-noge:#ff6b81; --k-leda:#60a5fa; --k-grudi:#fcd34d; --k-ramena:#34e3a0; --k-ruke:#c4a1ff; --k-core:#c2b59b; --k-kardio:#22d3ee; --k-mob:#7dd3fc;
+  /* топло тамно-смеђа (мекше од црне), пригушено злато, крем текст — мање напора за очи */
+  --bg:#211c17; --surface:rgba(46,39,31,.86); --surface-solid:#2e271f; --surface-2:rgba(58,49,39,.80); --line:rgba(214,170,96,.15); --line-2:rgba(214,170,96,.27);
+  --fg:#ebe2d2; --muted:#b8aa92; --faint:#857862;
+  --p1:#d6a656; --pm:#ddb46c; --p2:#e8cb92;
+  --accent:#d6a656; --accent-2:#e8cb92; --accent-fg:#241c10; --accent-soft:rgba(214,166,86,.14);
+  --grad:linear-gradient(120deg,#e8cb92 0%,#d6a656 55%,#bf8d3e 100%);
+  --glow:0 0 0 1px rgba(214,166,86,.22),0 6px 18px rgba(0,0,0,.25);
+  --ok:#7cc79e; --ok-soft:rgba(124,199,158,.13); --warn:#e3b45c; --warn-soft:rgba(227,180,92,.13); --bad:#e08a8f; --bad-soft:rgba(224,138,143,.14);
+  --side-bg:rgba(27,23,19,.96); --side-fg:#ebe2d2; --side-muted:#a89a80; --side-hover:rgba(214,166,86,.12);
+  --page-glow:radial-gradient(1100px 650px at -10% -15%,rgba(214,166,86,.08),transparent 60%),radial-gradient(1000px 700px at 115% 115%,rgba(160,110,60,.08),transparent 60%);
+  --gridline:rgba(214,166,86,.03);
+  --k-noge:#e8838f; --k-leda:#7fa8e0; --k-grudi:#e6c56a; --k-ramena:#6fc79a; --k-ruke:#b9a0e0; --k-core:#bfb197; --k-kardio:#6cc3d4; --k-mob:#93c6e0;
   color-scheme:dark;
 }
 /* Тема Athos: икона Богородице као тиха позадина цијеле апликације (иза садржаја) */
-:root[data-theme="athos"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url('./img/ikona-bogorodica.jpg') center/contain no-repeat;opacity:.16}
+:root[data-theme="athos"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:url('./img/ikona-bogorodica.jpg') center/contain no-repeat;opacity:.13}
 @media (min-width:1024px){:root[data-theme="athos"] body::before{left:220px}}
 @media print{:root[data-theme="athos"] body::before{display:none}}

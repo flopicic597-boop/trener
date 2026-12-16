@@ -26,11 +26,11 @@ export default defineConfig({
       // 'prompt': нова верзија се НЕ активира сама — корисник потврђује када заврши унос
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['ikona-lf-192.png', 'ikona-lf-512.png', 'vjezbac.webmanifest'],
+      includeAssets: ['ikona-lf-192.png', 'ikona-lf-512.png', 'vjezbac.webmanifest', 'athos-180.png', 'athos-192.png', 'athos-512.png', 'athos-maska-512.png', 'athos-logo.png', 'ikona-bogorodica.jpg'],
       manifest: {
         id: './',
-        name: 'Тренер – евиденција клијената',
-        short_name: 'Тренер',
+        name: 'Athos Athletics',
+        short_name: 'Athos',
         description: 'Евиденција клијената, планирање тренинга и праћење напретка. Ради без интернета.',
         lang: 'sr-Cyrl',
         dir: 'ltr',
@@ -38,12 +38,12 @@ export default defineConfig({
         scope: './',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#060a13',
-        theme_color: '#060a13',
+        background_color: '#000000',
+        theme_color: '#000000',
         icons: [
-          { src: 'ikona-lf-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'ikona-lf-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'ikona-lf-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'athos-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'athos-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'athos-maska-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

@@ -45,7 +45,7 @@ export async function render(main) {
   const box = (title, body, extra = '') => `<section class="card"><div class="pad row between" style="padding-bottom:6px"><h3>${title}</h3>${extra}</div><div class="list">${body}</div></section>`;
 
   main.innerHTML = `<div class="wrap">
-    <div class="phead"><div><div class="eyebrow">${esc(fmtDateLong(t))}</div><h1>Данас</h1></div>
+    <div class="phead"><div class="today-head"><img class="hicon" src="ikona-bogorodica.jpg" width="720" height="1367" alt="Икона Богородице са Христом"><div><div class="eyebrow">${esc(fmtDateLong(t))}</div><h1>Данас</h1></div></div>
       <button class="btn primary big" data-new>+ Закажи тренинг</button></div>
 
     ${bk.due ? `<div class="banner ${bk.days === null || bk.days >= 14 ? 'bad' : 'warn'}" id="bk-banner"><div style="flex:1"><b>Резервна копија: ${bk.days === null ? 'још никад није направљена' : `прије ${bk.days} дана`}.</b><br><span class="small">Ако се телефон изгуби или поквари, подаци нестају. Сачувајте копију на Drive или у мејл.</span></div><a class="btn primary" href="#/podaci">Направи копију</a></div>` : ''}

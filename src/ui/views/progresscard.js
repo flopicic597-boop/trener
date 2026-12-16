@@ -4,7 +4,7 @@ import { repo, fullName } from '../core.js';
 import { esc, fmtNum, today, addDays, fmtDate } from '../../lib/util.js';
 import { cardData, cardName } from '../../domain/card.js';
 import { toLatin } from '../../domain/business.js';
-const LOGO_SRC = 'ikona-lf-512.png'; // иста слика као икона апликације
+const LOGO_SRC = 'athos-512.png'; // иста слика као икона апликације
 
 const W = 1080, H = 1920, GOLD = '#f5c542', GOLD2 = '#d4a017';
 const PERIODS = [[28, '4 седмице'], [56, '8 седмица'], [84, '12 седмица'], [0, 'од почетка']];

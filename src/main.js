@@ -49,7 +49,7 @@ import { backupState } from './domain/today.js';
 
 /** Лого: иста слика као икона апликације (иницијали ЛФ, црна и златна) — слика, а не текст,
  *  јер писаног фонта нема на iPhone-у и Android-у */
-export const LOGO = '<img class="logo" src="ikona-lf-192.png" width="40" height="40" alt="" aria-hidden="true">';
+export const LOGO = '<img class="wm" src="athos-logo.png" width="1166" height="322" alt="Athos Athletics">';
 
 const ico = (d) => `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICO_BOOK = ico('<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>');
@@ -153,7 +153,7 @@ function shell() {
   document.getElementById('app').innerHTML = `<div class="app">
     <aside class="side">
       <div class="brand">${LOGO}
-        <div><b>Тренер</b><small id="wsname">евиденција</small></div></div>
+        <small id="wsname">евиденција</small></div>
       <div class="ws" role="tablist" aria-label="Радни простор">${WORKSPACES.map(([k, label]) => `<a href="#/" data-ws="${k}" role="tab">${label}</a>`).join('')}</div>
       ${WORKSPACES.map(([k, label, , groups]) => `<nav class="nav" data-wsnav="${k}" aria-label="${label}">${navHtml(groups)}</nav>`).join('')}
       <div class="side-foot"><div>Резервна копија:<br><b id="lastbk" style="color:var(--side-fg)">…</b></div>
@@ -223,7 +223,7 @@ function peekEl(k, side) {
   if (p.dataset.k !== k) {
     p.dataset.k = k;
     const t = TABBAR.find(([x]) => x === k);
-    p.innerHTML = swSnap.get(k) || `<div class="wrap"><div class="phead"><div><div class="eyebrow">Тренер</div><h1>${t[1]}</h1></div></div><div class="card pad sw-ghost"></div><div class="card pad sw-ghost"></div></div>`;
+    p.innerHTML = swSnap.get(k) || `<div class="wrap"><div class="phead"><div><div class="eyebrow">Athos Athletics</div><h1>${t[1]}</h1></div></div><div class="card pad sw-ghost"></div><div class="card pad sw-ghost"></div></div>`;
   }
   p.style.top = Math.max(0, document.querySelector('.side').getBoundingClientRect().bottom) + 'px';
   p.dataset.side = side;

@@ -1311,3 +1311,14 @@ html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
   .pick-modal .mb{flex:1;min-height:0}
   .pick-list{max-height:none;overflow:visible}
 }
+
+/* Athos Athletics: знак у менију и заглављу */
+.brand{flex-direction:column;align-items:flex-start;gap:4px}
+.brand .wm{display:block;height:46px;width:auto;max-width:100%}
+.brand small{margin-top:0}
+@media (max-width:1023px){.brand{flex-direction:row;align-items:center;gap:10px}.brand .wm{height:34px}}
+@media (max-width:640px){.brand .wm{height:30px}.brand small{display:none!important}}
+/* икона на почетној страници „Данас“ */
+.today-head{display:flex;align-items:center;gap:14px}
+.today-head .hicon{height:92px;width:auto;border-radius:8px;flex:none;border:1px solid rgba(212,160,23,.55);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+@media (max-width:640px){.today-head .hicon{height:76px}}

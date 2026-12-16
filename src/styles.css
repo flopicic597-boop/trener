@@ -1335,7 +1335,7 @@ html.modal-open,html.modal-open body{overflow:hidden;overscroll-behavior:none}
   --ok:#7cc79e; --ok-soft:rgba(124,199,158,.13); --warn:#e3b45c; --warn-soft:rgba(227,180,92,.13); --bad:#e08a8f; --bad-soft:rgba(224,138,143,.14);
   --side-bg:rgba(27,23,19,.96); --side-fg:#ebe2d2; --side-muted:#a89a80; --side-hover:rgba(214,166,86,.12);
   --page-glow:radial-gradient(1100px 650px at -10% -15%,rgba(214,166,86,.08),transparent 60%),radial-gradient(1000px 700px at 115% 115%,rgba(160,110,60,.08),transparent 60%);
-  --gridline:rgba(214,166,86,.03);
+  --gridline:transparent; /* без мреже (коцкица) у позадини */
   --k-noge:#e8838f; --k-leda:#7fa8e0; --k-grudi:#e6c56a; --k-ramena:#6fc79a; --k-ruke:#b9a0e0; --k-core:#bfb197; --k-kardio:#6cc3d4; --k-mob:#93c6e0;
   color-scheme:dark;
 }

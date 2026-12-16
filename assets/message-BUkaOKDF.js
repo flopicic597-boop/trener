@@ -1,0 +1,16 @@
+import{M as e,O as t}from"./main-DUeoFhiu.js";import{A as n,F as r,L as i,N as a,P as o,R as s,dt as c}from"./crypto-DiKCf3UD.js";var l=`trener-pozivni`,u=[[`387`,`БиХ +387`],[`382`,`Црна Гора +382`],[`381`,`Србија +381`],[`385`,`Хрватска +385`],[`386`,`Словенија +386`],[`43`,`Аустрија +43`],[`49`,`Њемачка +49`]],d=()=>{try{return localStorage.getItem(l)||`387`}catch{return`387`}};function f({name:f=``,phone:p=``,kinds:m=[`free`],data:h={},title:g=`Порука`}){let _=r(String(f).split(` `)[0]||``),v=m[0],y=t({title:`${g}${f?` · `+f:``}`,body:`<div class="stack">
+      ${m.length>1?`<div class="chips" id="mk">${m.map(e=>`<button type="button" class="qchip ${e===v?`on`:``}" data-k="${e}">${c(n[e].label)}</button>`).join(``)}</div>`:``}
+      <div class="field"><label for="mt">Текст поруке (можете измијенити)</label><textarea id="mt" class="inp" rows="5"></textarea></div>
+      <div class="fgrid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <div class="field"><label for="mp">Телефон</label><input id="mp" class="inp" inputmode="tel" value="${c(p)}" placeholder="нпр. 065 123 456"></div>
+        <div class="field"><label for="mc">Позивни број (за број који почиње са 0)</label><select id="mc" class="inp">${u.map(([e,t])=>`<option value="${e}" ${e===d()?`selected`:``}>${t}</option>`).join(``)}</select></div>
+      </div>
+      <p class="small muted" id="mhint"></p>
+      <div class="msgbtns">
+        <a class="btn big wa" id="mwa" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn big vb" id="mvb">Viber</a>
+        <a class="btn big" id="msms">SMS</a>
+        <button type="button" class="btn big" id="mcopy">Копирај текст</button>
+      </div>
+      <p class="small muted">Отвара се апликација за поруке са уписаним текстом — поруку шаљете Ви. За Viber се текст копира, па га у разговору само залијепите.</p>
+    </div>`}),b=e=>y.querySelector(e),x=b(`#mt`),S=()=>{x.value=n[v].text({ime:_,...h}),C()},C=()=>{let e=a(b(`#mp`).value,b(`#mc`).value),t=x.value;for(let[n,r]of[[`#mwa`,e&&s(e,t)],[`#mvb`,e&&i(e)],[`#msms`,e&&o(e,t)]]){let e=b(n);r?(e.href=r,e.classList.remove(`disabled`),e.removeAttribute(`aria-disabled`)):(e.removeAttribute(`href`),e.classList.add(`disabled`),e.setAttribute(`aria-disabled`,`true`))}b(`#mhint`).textContent=e?`Шаље се на +${e}`:`Унесите телефон да бисте отворили WhatsApp, Viber или SMS (текст можете и копирати).`},w=async()=>{try{return await navigator.clipboard.writeText(x.value),!0}catch{return x.select(),document.execCommand?.(`copy`)}};return y.querySelectorAll(`#mk [data-k]`).forEach(e=>e.onclick=()=>{v=e.dataset.k,y.querySelectorAll(`#mk [data-k]`).forEach(t=>t.classList.toggle(`on`,t===e)),S()}),x.oninput=C,b(`#mp`).oninput=C,b(`#mc`).onchange=()=>{try{localStorage.setItem(l,b(`#mc`).value)}catch{}C()},b(`#mcopy`).onclick=async()=>{await w()&&e(`Текст је копиран.`)},b(`#mvb`).addEventListener(`click`,async()=>{b(`#mvb`).href&&(await w(),e(`Текст је копиран — у Viber-у га залијепите.`))}),S(),y}export{f as messageDialog};

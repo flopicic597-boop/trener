@@ -92,22 +92,24 @@ export function toast(msg, type = '') {
 }
 
 /* ---------------- изглед: тема и палета боја (по уређају) ---------------- */
-export const THEMES = { auto: 'Аутоматски', light: 'Свијетла', dark: 'Тамна', hrast: 'Свијетли храст', dimljeni: 'Димљени храст', orah: 'Тамни орах' };
+export const THEMES = { athos: 'Athos (црно-злато)', auto: 'Аутоматски', light: 'Свијетла', dark: 'Тамна', hrast: 'Свијетли храст', dimljeni: 'Димљени храст', orah: 'Тамни орах' };
 /** дрвене теме: назив, опис и боје за мали узорак (дрво, картица, акценат) */
 export const WOODS = {
   hrast: ['Свијетли храст', 'медено дрво, крем картице — најбоље на јаком свјетлу', '#c89a62', '#fffaf1', '#8a5a2b'],
   dimljeni: ['Димљени храст', 'сиво-смеђе дрво, мекан контраст — пријатно за дуго гледање', '#6d5a48', '#4a3d31', '#d9b57c'],
   orah: ['Тамни орах', 'тамно дрво и златни акценти — за вече и мрак', '#3e2717', '#3a2719', '#e0a95f'],
 };
-const THEME_COLOR = { hrast: '#3d2a1a', dimljeni: '#2f261e', orah: '#1f140c' };
+const THEME_COLOR = { athos: '#000000', hrast: '#3d2a1a', dimljeni: '#2f261e', orah: '#1f140c' };
 export const ACCENTS = {
   cyan: ['Неон цијан', '#22d3ee', '#a78bfa'], green: ['Неон зелена', '#39ff88', '#c6ff3d'],
   orange: ['Наранџаста', '#ff8a1f', '#ff2e63'], gold: ['Злато', '#f5c542', '#e8a317'], pink: ['Плава и розе', '#4d86ff', '#ff3dcb'],
 };
 const lsGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* приватни режим */ } };
-export const getLook = () => ({ theme: THEMES[lsGet('trener-tema', 'auto')] ? lsGet('trener-tema', 'auto') : 'auto', accent: ACCENTS[lsGet('trener-boja', 'cyan')] ? lsGet('trener-boja', 'cyan') : 'cyan' });
+export const getLook = () => ({ theme: THEMES[lsGet('trener-tema', 'athos')] ? lsGet('trener-tema', 'athos') : 'athos', accent: ACCENTS[lsGet('trener-boja', 'cyan')] ? lsGet('trener-boja', 'cyan') : 'cyan' });
 export function applyLook(change = {}) {
+  // једном (верзија 1.23): прелазак на тему Athos у бојама логоа; послије тога важи избор корисника
+  if (!lsGet('trener-athos', '')) { lsSet('trener-athos', '1'); if (!change.theme) change = { ...change, theme: 'athos' }; }
   const look = { ...getLook(), ...change };
   if (change.theme) lsSet('trener-tema', look.theme);
   if (change.accent) lsSet('trener-boja', look.accent);
